@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ruler & Compass
+Name[zh_CN]=尺规作图
+Comment=Interactive ruler-and-compass construction
+Comment[zh_CN]=交互式尺规作图程序
+Exec=ruler-compass
+Icon=ruler-compass
+Terminal=false
+Categories=Education;Science;Math;
+Keywords=geometry;compass;ruler;尺规;几何;
