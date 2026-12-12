@@ -14,7 +14,7 @@
 
 ## 安装（可选）
 
-装成桌面应用，出现在应用菜单里：
+安装成桌面应用，出现在应用菜单里：
 
     cmake -B build
     cmake --install build --prefix <安装前缀>
@@ -41,6 +41,19 @@
 卸载（逐条删除本次安装的文件）：
 
     xargs -a build/install_manifest.txt rm -f
+
+### 打包为 `.deb`
+
+如果你想为本项目生成 `.deb` 安装包，只需执行：
+
+    cmake -B build
+    cd build
+    cpack
+
+生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.0.0_amd64.deb`）。
+以ruler-compass_1.0.0_amd64.deb为例的安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
+
+    sudo apt install ./ruler-compass_1.0.0_amd64.deb
 
 ## 工具
 
