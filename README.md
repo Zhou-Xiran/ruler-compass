@@ -65,8 +65,13 @@
     ├── ruler_compass.py          # 主程序（单文件）
     ├── CMakeLists.txt            # 安装规则
     ├── README.md
+    ├── LICENSE
     ├── data/
     │   ├── ruler-compass.desktop # 桌面入口
     │   └── icons/
     │       └── ruler-compass.svg # 图标
     └── .gitignore
+
+## 许可
+
+本项目基于 [MIT License](LICENSE) 发布。
