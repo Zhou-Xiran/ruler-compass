@@ -1,32 +1,36 @@
 -----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA512
 
-Date: Sun, 13 Dec 2026 08:12:27 +0000
+Date: Sun, 13 Dec 2026 22:33:16 +0000
 MD5Sum:
- 17677b037dce238ebb9fb3c4f841691d              348 Packages.gz
- 6723e93eb17c3102368c1844832e65b4               38 Release
+ 9c3a6559a910edbc4835a1e163ebd7d4              458 Packages
+ 53dc216da45d8013bf99b3407310ce0c              357 Packages.gz
+ add1ec3ff67b9389749c1b01bc4cf813               38 Release
 SHA1:
- 982f4cf93415594b241ac3ea8d097bb469ebff1f              348 Packages.gz
- 7cc38c7c267e0ad4b057631ce1e06c9c152ed867               38 Release
+ 1ff30d024a972a4f489ffb1706e032fa5f8ccbca              458 Packages
+ a17537a18528aa3586ce90e8e15df938a7432fb5              357 Packages.gz
+ ec3a172c96b44c78f6cebb323ddaf5d32afd844e               38 Release
 SHA256:
- aa0ed7d97e739373093aeb9bc335f25845a1dd952ffc058a8a8620a16d945de9              348 Packages.gz
- 0e2ca3cf3d3cb58932a5e1c28095ec75abfbe56e54253b5f4cdd9b9f0f0b6957               38 Release
+ c0dafb8964e14786aee4402b1a733b897104cd0804aadb031ac61c2fe7d1789d              458 Packages
+ 47c576b3634d281012d908cb7ca05a7add59d4346fe613e7ce9e63e2eed23764              357 Packages.gz
+ a8ac03201e721425b1601d6f14f2bc5063cd32c9ba56747da87400655b6cbbd8               38 Release
 SHA512:
- ebf1ee0186992982a41a6068d1b3afa9544225afdd8a77229dc860d10c7eb61fc3b6e1c5e2cbbc26fa3becf1dbf344a14b9e4cfeb737040624f181be06229444              348 Packages.gz
- f2b16028e58824c89a2de44a81d0d906167b6086d7d4c52f0a41d4371cdca2452dc596e7de0d63f4dc6e3c5a86b0e28a1efc9f55028175a232a399504c115b81               38 Release
+ 067332790b5fbab9d8cc60580e2b93c060e64d51ac698bbdc241878542bca1abf2c2e0144ace31b497e8cdcd35730db0742c2c6811e49dc3292aa6537f7b3913              458 Packages
+ f7fed8f825f356a8fd3d38bafff24039979b830459a9d89932a28ad88359f750666acd28d57cdd847f0c3dacb773b71cf7be1fe80de2d09eb7dc896b6ca0297d              357 Packages.gz
+ 87de2924fcd6ee628ba19f7fe71e13e55bbd8a3a8ac8b1b097b9649a23a759e6b95b3e245be1677a496c6b3b57530d5f18d2c17d4227edfd9785f11dbcc6acca               38 Release
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEEJLPv46QZWUWJFB/FH6OgZEWFP64FAmseU20ACgkQH6OgZEWF
-P66ndRAAw6iDgx3i4qf2x93sSu7HuvmuLitKkPKRMf5n7ESRfIreyXdcItcKuqzy
-RauSaR2fTcls30VmHfPihDoPlyNSZA9fByk86BNta4eVCjkdJ1aAThi5Uk/t2nP6
-VETmfg7P1HEHBlJhbhNoUNPseho0LBh2uK4Mf4nwVMoU+lfzugOKlfaYgzBlN4YQ
-fEyasRdESixx1dijrMATfQsB+AJxxM4eD6sVPyUp/GQEPgU+wkyiF9ibs+VDuXvX
-tGudHGfwp2H9r+6FWkWeaD9zC+Q7M5q//6VkrLjW1K0k2YtD2ZIZUnRcxJb/6eXU
-nxPRjvceXJqM89MT/Ja4HRwH7qPC6TVvxIdAjHBMeNVnXMQ1morvthYVY2v8DOax
-9prusU4jHfxjAEha/tAhie2g33BSXAJu2/kp4fBdtABBLj9Nw9RqoFrdW6lLzR4U
-tX+HbHE3CJaBOoFJfG3KdmUrpMjDXRtYalylQOd5dv2Xk0uUA4Kn8AJwcYHOTUxb
-lJctyKobBcaYthfEQr/CUQndJhA8I5XwovcoC2l0WpHI1+1u+vF4P8b7Kxaty4UZ
-jRF5ESqTzTlmY0k40BvmK0nWeadKWyzPmiiBQs7n2Wnzjp6yqrfXByc2trda4DX2
-7DUgUa5pCTaAW5bsgg8gu8ZctBLyb6o0mDfHWKylzaoBYt9ipxM=
-=Rjm6
+iQIzBAEBCgAdFiEEJLPv46QZWUWJFB/FH6OgZEWFP64FAmsfHS4ACgkQH6OgZEWF
+P67buBAAx4bHEQd7lwXusXaree8rETp48GDnxQpqKiEa2CvO/wzE0l2IUlnLqhu0
+iAzCwQvqTxZxXi36svGiBBy0TY/ecgIxURnV3HSY0lZFUj1wIgvJeBxgKUCB+L3Q
+Z7UqatHmPLXVltstbs1/PGP66jG8drnXWwftxjSk7RcLKZqyMkoS3bDnTn4knHl4
+jdjl9SOdeIwMIl70Fc7VGx8cu2WQUfCDw9gmrfUPF+GDgPx7Ttv97xyL+KxdkB5v
+f6wngNitbA0aZ46wTE8JY/wwQBgNyNrCSZ3C8HIh8MQ1EdUoeczVVFQ7T+VmMnJA
+csNxEQI14LepVcpZAgWhvpA9IJZ//mc3c4PzhZWURqEgE8wOve+S3fGbAPIB5Chc
+OufXSX3mmuJHbUKtQioydrwvS3B78AegxOTPIgNmuNmaLj8xVFD7atoI0OvERPP2
+KFSPDnjXXRGd3FRJDJU+1ACr5OkFG0rV1/j1y26vSMRqkCutm1xsWi+wiNJOed1s
+bX8wcNLeAN1tFUqLYlPiAxqobby59KpOGaDMu2PnWsyyPnyrrUvZaAaPmQ8GL2Mi
+kjz6+7sD3KbyJFnKxjrza3oBUpKbjsybATPrfTx3zHzgoBx4Ak4gExxoa0Qtxl/h
+5U3Pj5SVn7OovicFlYGAaJ/nl7wlbzdivxZxgqAgNw56e1+fEY8=
+=q3RY
 -----END PGP SIGNATURE-----
