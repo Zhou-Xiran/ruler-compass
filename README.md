@@ -12,9 +12,29 @@
 
 依赖：Python 3 + Tkinter（Ubuntu 下需 `sudo apt install python3-tk`）。
 
-## 安装（可选）
+## 安装
 
-安装成桌面应用，出现在应用菜单里：
+### 🌟 方式一：通过 APT 源安装（推荐，支持自动更新）
+
+你可以将本项目的官方软件源添加到你的 Ubuntu/Debian 系统中，以后即可通过 `apt upgrade` 自动更新：
+
+```bash
+# 1. 导入签名公钥
+curl -sSL https://Zhou-Xiran.github.io/ruler-compass/public.key | sudo gpg --dearmor -o /usr/share/keyrings/ruler-compass.gpg
+
+# 2. 添加 APT 源
+echo "deb [signed-by=/usr/share/keyrings/ruler-compass.gpg] https://Zhou-Xiran.github.io/ruler-compass/ ./" | sudo tee /etc/apt/sources.list.d/ruler-compass.list
+
+# 3. 更新并安装
+sudo apt update
+sudo apt install ruler-compass 
+```
+
+以后每次发布新版本，用户只需执行 `sudo apt update && sudo apt upgrade` 即可无缝升级。
+
+### 方式二：本地编译安装
+
+如果你想自己编译安装（例如修改了代码），可以通过 CMake 安装到指定目录：
 
     cmake -B build
     cmake --install build --prefix <安装前缀>
@@ -27,12 +47,6 @@
 | `/usr/local` | 整台机器（默认）             | 是            |
 | `/usr`       | 系统级（大多数系统中不推荐） | 是            |
 
-安装后，文件按前缀落到标准子目录：
-
-    <前缀>/bin/ruler-compass
-    <前缀>/share/applications/ruler-compass.desktop
-    <前缀>/share/icons/hicolor/scalable/apps/ruler-compass.svg
-
 若 `ruler-compass` 提示找不到命令，把对应 `bin` 目录加入 `PATH`，例如：
 
     echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
@@ -42,16 +56,16 @@
 
     xargs -a build/install_manifest.txt rm -f
 
-### 打包为 `.deb`
+### 方式三：自行打包为 `.deb`
 
-如果你想为本项目生成 `.deb` 安装包，只需执行：
+如果你想为本项目生成独立的 `.deb` 安装包，只需执行：
 
     cmake -B build
     cd build
     cpack
 
 生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.1.0_amd64.deb`）。
-以 ruler-compass_1.1.0_amd64.deb 为例的安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
+手动安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
 
     sudo apt install ./ruler-compass_1.1.0_amd64.deb
 
@@ -81,6 +95,10 @@
     ├── CMakeLists.txt            # 安装规则
     ├── README.md
     ├── LICENSE
+    ├── public.key                # APT 源公钥
+    ├── .github/
+    │   └── workflows/
+    │       └── build-apt-repo.yml # 自动构建 APT 源的 Actions 脚本
     ├── data/
     │   ├── ruler-compass.desktop # 桌面入口
     │   └── icons/
