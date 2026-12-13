@@ -27,13 +27,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y apt-utils
           cd repo
-          dpkg-scanpackages . /dev/null | gzip -9c > Packages.gz
+          # 1. 生成未压缩的 Packages（让 apt-ftparchive 能读取到）
+          dpkg-scanpackages . /dev/null > Packages
+          # 2. 同时生成压缩的 Packages.gz（节省用户下载时间）
+          gzip -9c Packages > Packages.gz
+          # 3. 生成 Release 文件（现在它会自动把 Packages 的哈希写进去了）
           apt-ftparchive release . > Release
 
       - name: Sign the Repository
         run: |
           echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
           cd repo
+          # 对 Release 文件进行签名
           gpg --batch --yes --pinentry-mode loopback \
               --passphrase "${{ secrets.GPG_PASSPHRASE }}" \
               --armor --detach-sign -o Release.gpg Release
