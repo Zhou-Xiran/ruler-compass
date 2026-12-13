@@ -1,5 +1,8 @@
 name: Build and Deploy APT Repository
 
+permissions:
+  contents: write
+
 on:
   release:
     types: [published]
