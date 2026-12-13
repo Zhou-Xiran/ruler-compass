@@ -1,0 +1,46 @@
+name: Build and Deploy APT Repository
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download .deb from Release
+        run: |
+          mkdir -p repo
+          gh release download ${{ github.event.release.tag_name }} --pattern "*.deb" -D repo
+          cp public.key repo/
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate Packages
+        run: |
+          cd repo
+          dpkg-scanpackages . /dev/null | gzip -9c > Packages.gz
+          apt-ftparchive release . > Release
+
+      - name: Sign the Repository
+        run: |
+          echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+          cd repo
+          gpg --batch --yes --pinentry-mode loopback \
+              --passphrase "${{ secrets.GPG_PASSPHRASE }}" \
+              --armor --detach-sign -o Release.gpg Release
+          gpg --batch --yes --pinentry-mode loopback \
+              --passphrase "${{ secrets.GPG_PASSPHRASE }}" \
+              --clearsign -o InRelease Release
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./repo
+          publish_branch: gh-pages
