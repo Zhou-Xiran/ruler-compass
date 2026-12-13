@@ -51,7 +51,7 @@
     cpack
 
 生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.1.0_amd64.deb`）。
-以 ruler-compass_1.0.0_amd64.deb 为例的安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
+以 ruler-compass_1.1.0_amd64.deb 为例的安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
 
     sudo apt install ./ruler-compass_1.1.0_amd64.deb
 
