@@ -64,10 +64,10 @@ sudo apt install ruler-compass
     cd build
     cpack
 
-生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.2.0_amd64.deb`）。
-手动安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
+生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.3.0_amd64.deb`）。
+以ruler-compass_1.3.0_amd64.deb为例的手动安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
 
-    sudo apt install ./ruler-compass_1.2.0_amd64.deb
+    sudo apt install ./ruler-compass_1.3.0_amd64.deb
 
 ## 工具
 
@@ -87,6 +87,7 @@ sudo apt install ruler-compass
 - **撤销 / 重做**：`Ctrl+Z` / `Ctrl+Y`（或 `Ctrl+Shift+Z`），最多 50 步
 - **`Esc` 取消当前操作**：清除待选对象、圆规量取状态、高亮操作
 - **按住 `Shift` 临时禁用吸附**
+- **相对分辨率自适应与启动最大化**：启动时自动最大化窗口；线宽、点、吸附框、虚线、命中范围、界面控件等均按屏幕相对分辨率同比例缩放
 
 ## 目录结构
 
