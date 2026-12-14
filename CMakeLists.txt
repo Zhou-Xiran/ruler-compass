@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(ruler_compass VERSION 1.1.0 LANGUAGES NONE)
+project(ruler_compass VERSION 1.2.0 LANGUAGES NONE)
 
 # LANGUAGES NONE 时 CMake 不知道目标架构，显式给出 libdir
 set(CMAKE_INSTALL_LIBDIR "lib" CACHE PATH "Object code libraries")
