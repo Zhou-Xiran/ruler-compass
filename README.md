@@ -89,6 +89,42 @@ sudo apt install ruler-compass
 - **按住 `Shift` 临时禁用吸附**
 - **相对分辨率自适应与启动最大化**：启动时自动最大化窗口；线宽、点、吸附框、虚线、命中范围、界面控件等均按屏幕相对分辨率同比例缩放
 
+## 演示
+
+> 点击任意动图可查看原始尺寸。
+
+### 点
+
+[<img src="docs/point.gif" width="800" alt="点">](docs/point.gif)
+
+### 直线
+
+[<img src="docs/line.gif" width="800" alt="直线">](docs/line.gif)
+
+### 圆规
+
+[<img src="docs/compass.gif" width="800" alt="圆规">](docs/compass.gif)
+
+### 高亮
+
+[<img src="docs/highlight.gif" width="800" alt="高亮">](docs/highlight.gif)
+
+### 作直线并高亮线段
+
+[<img src="docs/line-highlight.gif" width="800" alt="作直线并高亮线段">](docs/line-highlight.gif)
+
+### 移动
+
+[<img src="docs/move.gif" width="800" alt="移动">](docs/move.gif)
+
+### 删除
+
+[<img src="docs/erase.gif" width="800" alt="删除">](docs/erase.gif)
+
+### 综合示例：作正方形
+
+[<img src="docs/square.gif" width="800" alt="作正方形">](docs/square.gif)
+
 ## 目录结构
 
     .
@@ -100,6 +136,15 @@ sudo apt install ruler-compass
     ├── .github/
     │   └── workflows/
     │       └── build-apt-repo.yml # 自动构建 APT 源的 Actions 脚本
+    ├── docs/
+    │   ├── point.gif
+    │   ├── line.gif
+    │   ├── line-highlight.gif
+    │   ├── compass.gif
+    │   ├── highlight.gif
+    │   ├── move.gif
+    │   ├── erase.gif
+    │   └── square.gif
     ├── data/
     │   ├── ruler-compass.desktop # 桌面入口
     │   └── icons/
