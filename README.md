@@ -14,7 +14,7 @@
 
 ## 安装
 
-### 🌟 方式一：通过 APT 源安装（推荐，支持自动更新）
+### 🌟 方式一：通过 APT 源安装（推荐，支持自动更新）（仅限Ubuntu、Debian等Debian系发行版）
 
 你可以将本项目的官方软件源添加到你的 Ubuntu/Debian 系统中，以后即可通过 `apt upgrade` 自动更新：
 
@@ -64,10 +64,10 @@ sudo apt install ruler-compass
     cd build
     cpack
 
-生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.3.0_amd64.deb`）。
-以ruler-compass_1.3.0_amd64.deb为例的手动安装命令（会自动处理 `python3` 和 `python3-tk` 依赖）：
+生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.4.0_amd64.deb`）。
+以ruler-compass_1.4.0_amd64.deb为例的手动安装命令（仅限Debian系）（会自动处理 `python3` 和 `python3-tk` 依赖）：
 
-    sudo apt install ./ruler-compass_1.3.0_amd64.deb
+    sudo apt install ./ruler-compass_1.4.0_amd64.deb
 
 ## 工具
 
@@ -78,6 +78,12 @@ sudo apt install ruler-compass
 - **移动**：拖动自由点，依赖对象实时联动
 - **删除**：点击删除点、曲线或高亮段，依赖对象级联清理
 - **视图**：拖动平移、滚轮缩放（任何工具下滚轮都可用）
+
+## 打开 / 保存 / 导出
+
+- **打开**（`Ctrl+O`）：读取 `.json` 项目文件，保留点、线、圆、动态依赖、高亮和视图位置。
+- **保存**（`Ctrl+S`）：将当前作图保存为 `.json` 项目。
+- **导出**（`Ctrl+E`）：将当前画布导出为 `.svg` 矢量图。
 
 ## 特性
 

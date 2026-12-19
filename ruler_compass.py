@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-尺规作图（缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 启动最大化）
+尺规作图（缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出）
 """
 
 import tkinter as tk
+from tkinter import filedialog, messagebox
 import math
 import copy
 import os
-import sys
+import json
+import subprocess
+import shutil
+
 
 # ======================================================================
 # 一、几何运算
@@ -160,30 +164,132 @@ def curve_intersect(c1, c2):
 
 
 # ======================================================================
-# 三、窗口最大化与视图
+# 三、窗口最大化、系统文件对话框、视图
 # ======================================================================
 
 def maximize_window(root):
     root.update_idletasks()
-    if sys.platform == 'win32':
+    sw = max(1, root.winfo_screenwidth())
+    sh = max(1, root.winfo_screenheight())
+
+    # 先设一个合理的初始窗口大小，避免 WM 未及时最大化时缩成只有工具栏
+    w = min(sw, max(800, int(sw * 0.85)))
+    h = min(sh, max(560, int(sh * 0.85)))
+    x = max(0, (sw - w) // 2)
+    y = max(0, (sh - h) // 2)
+    root.geometry(f'{w}x{h}+{x}+{y}')
+    root.update_idletasks()
+
+    def _try_zoom():
         try:
-            root.state('zoomed')
-            return
+            root.attributes('-zoomed', True)
         except Exception:
             pass
-    try:
-        root.attributes('-zoomed', True)
-        return
-    except Exception:
-        pass
-    try:
-        root.state('zoomed')
-        return
-    except Exception:
-        pass
-    sw = root.winfo_screenwidth()
-    sh = root.winfo_screenheight()
-    root.geometry(f'{sw}x{sh}+0+0')
+
+    def _verify():
+        try:
+            root.update_idletasks()
+            cw = root.winfo_width()
+            ch = root.winfo_height()
+            if cw < sw * 0.9 or ch < sh * 0.85:
+                root.geometry(f'{sw}x{sh}+0+0')
+        except Exception:
+            pass
+
+    root.after(50, _try_zoom)
+    root.after(200, _verify)
+
+
+def _dialog_tool():
+    de = os.environ.get('XDG_CURRENT_DESKTOP', '').upper()
+    is_kde = 'KDE' in de or 'PLASMA' in de
+    if is_kde:
+        if shutil.which('kdialog'):
+            return 'kdialog'
+        if shutil.which('zenity'):
+            return 'zenity'
+    else:
+        if shutil.which('zenity'):
+            return 'zenity'
+        if shutil.which('kdialog'):
+            return 'kdialog'
+    return None
+
+
+def _kdialog_filter(filetypes):
+    return '|'.join(f'{label} ({pat}) {pat}' for label, pat in filetypes)
+
+
+def pick_open_file(title, filetypes, initialfile=None):
+    if initialfile:
+        start = os.path.dirname(os.path.abspath(os.path.expanduser(initialfile)))
+    else:
+        start = os.getcwd()
+    if not os.path.isdir(start):
+        start = os.getcwd()
+
+    tool = _dialog_tool()
+    if tool == 'zenity':
+        cmd = ['zenity', '--file-selection', f'--title={title}',
+               '--modal', f'--filename={start}/']
+        for label, pat in filetypes:
+            cmd.append(f'--file-filter={label} ({pat}) | {pat}')
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+    if tool == 'kdialog':
+        r = subprocess.run(
+            ['kdialog', '--getopenfilename', start,
+             _kdialog_filter(filetypes), '--title', title],
+            capture_output=True, text=True
+        )
+        return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+    return filedialog.askopenfilename(title=title, filetypes=filetypes) or None
+
+
+def pick_save_file(title, default_ext, filetypes, initialfile=None):
+    if initialfile:
+        start_dir = os.path.dirname(os.path.abspath(os.path.expanduser(initialfile)))
+        default_name = os.path.basename(initialfile)
+    else:
+        start_dir = os.getcwd()
+        default_name = f'未命名{default_ext}'
+    if not os.path.isdir(start_dir):
+        start_dir = os.getcwd()
+
+    tool = _dialog_tool()
+    p = None
+
+    if tool == 'zenity':
+        cmd = ['zenity', '--file-selection', '--save', '--confirm-overwrite',
+               f'--title={title}',
+               f'--filename={os.path.join(start_dir, default_name)}', '--modal']
+        for label, pat in filetypes:
+            cmd.append(f'--file-filter={label} ({pat}) | {pat}')
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0:
+            p = r.stdout.strip()
+
+    elif tool == 'kdialog':
+        r = subprocess.run(
+            ['kdialog', '--getsavefilename',
+             os.path.join(start_dir, default_name),
+             _kdialog_filter(filetypes), '--title', title],
+            capture_output=True, text=True
+        )
+        if r.returncode == 0:
+            p = r.stdout.strip()
+
+    else:
+        p = filedialog.asksaveasfilename(
+            title=title, defaultextension=default_ext,
+            filetypes=filetypes, initialfile=default_name
+        )
+
+    if p and default_ext and not os.path.splitext(p)[1]:
+        p += default_ext
+    return p or None
 
 
 class View:
@@ -223,7 +329,7 @@ class View:
 
 
 # ======================================================================
-# 四、界面
+# 四、界面与常量
 # ======================================================================
 
 NAMES = {
@@ -249,7 +355,6 @@ C_FREE    = '#4fc3f7'
 C_ISECT   = '#ffb74d'
 C_PENDING = '#ff5252'
 C_COMPASS = '#81c784'
-
 C_SNAP_PT = '#ffeb3b'
 C_SNAP_CV = '#ff9800'
 C_HIGHLIGHT = '#00e5ff'
@@ -272,6 +377,7 @@ class App:
         self._padded_widgets = []
         self._last_screen_size = (0, 0)
         self._pending_init_view = True
+        self.current_file = None
 
         self.S = 1.0
         self.apply_scale(self._calc_scale())
@@ -326,32 +432,34 @@ class App:
         root.bind_all('<Control-z>', lambda e: self.undo())
         root.bind_all('<Control-Z>', lambda e: self.redo())
         root.bind_all('<Control-y>', lambda e: self.redo())
+        root.bind_all('<Control-o>', lambda e: self.action_open())
+        root.bind_all('<Control-s>', lambda e: self.action_save())
+        root.bind_all('<Control-e>', lambda e: self.action_export())
 
     def _after_start(self):
         maximize_window(self.root)
+        self.root.after(260, self._init_view_after_max)
+
+    def _init_view_after_max(self):
         self.root.update_idletasks()
-        w = self.canvas.winfo_width() or self.root.winfo_width()
-        h = self.canvas.winfo_height() or self.root.winfo_height()
-        if w > 10 and h > 10:
+        w = self.canvas.winfo_width()
+        h = self.canvas.winfo_height()
+        if w > 50 and h > 50:
             self.view.reset(w, h)
             self.view_inited = True
             self._pending_init_view = False
-        self.redraw()
+            self.redraw()
+
+    def update_title(self):
+        if self.current_file:
+            self.root.title(f'尺规作图 - {os.path.basename(self.current_file)}')
+        else:
+            self.root.title('尺规作图')
 
     # ---------------- 相对分辨率缩放 ----------------
     def _calc_scale(self):
-        env = os.environ.get('RULER_COMPASS_SCALE')
-        if env:
-            try:
-                s = float(env)
-                if 0.5 <= s <= 4.0:
-                    return s
-            except ValueError:
-                pass
-
         sw = max(1, self.root.winfo_screenwidth())
         sh = max(1, self.root.winfo_screenheight())
-        # 以 1920x1080 为相对基准 1.0，纯按屏幕相对尺寸缩放
         scale = min(sw / 1920.0, sh / 1080.0)
         return max(0.5, min(4.0, scale))
 
@@ -368,7 +476,6 @@ class App:
         self.pending_width   = 2.0 * self.S
         self.highlight_width = 4.0 * self.S
 
-        # 字体/控件相对缩放：以 96/72 为基准再乘 S
         try:
             self.root.tk.call('tk', 'scaling', (96.0 / 72.0) * self.S)
         except Exception:
@@ -429,17 +536,25 @@ class App:
                                    command=lambda: self.set_tool('line'))
         self.line_menu.add_command(label='作直线并高亮线段',
                                    command=lambda: self.set_tool('line_hl'))
-
-        def show_line_menu(e):
-            self.line_menu.tk_popup(e.x_root, e.y_root)
-
-        self.buttons['line'].bind('<Button-3>', show_line_menu)
+        self.buttons['line'].bind(
+            '<Button-3>',
+            lambda e: self.line_menu.tk_popup(e.x_root, e.y_root)
+        )
 
         self.snap_btn = tk.Button(tb, text='吸附', width=6, relief='flat',
                                   bg='#2f5d9e', fg='#e0e0e8',
                                   activebackground='#4a4a60',
                                   command=self.toggle_snap)
         self._pack_padded(self.snap_btn, 'left', 6, 5)
+
+        for text, cmd in [('打开', self.action_open),
+                          ('保存', self.action_save),
+                          ('导出', self.action_export)]:
+            b = tk.Button(tb, text=text, width=5, relief='flat',
+                          bg='#33333f', fg='#e0e0e8',
+                          activebackground='#4a4a60',
+                          command=cmd)
+            self._pack_padded(b, 'left', 2, 5)
 
         b_clear = tk.Button(tb, text='清空', width=6, relief='flat',
                             bg='#4a2a2a', fg='#ffd0d0',
@@ -498,13 +613,346 @@ class App:
                 self.apply_scale(new_S)
             self.root.after(10, lambda: maximize_window(self.root))
 
-        if (self._pending_init_view and e.width > 100 and e.height > 100
-                and e.width >= self.root.winfo_width() - 50):
+        if (self._pending_init_view and e.width > 200 and e.height > 150):
             self.view.reset(e.width, e.height)
             self.view_inited = True
             self._pending_init_view = False
 
         self.redraw()
+
+    # ---------------- 打开 / 保存 / 导出 ----------------
+    def serialize_project(self):
+        self.update_derived()
+        p_idx = {id(p): i for i, p in enumerate(self.points)}
+        c_idx = {id(c): i for i, c in enumerate(self.curves)}
+
+        data = {
+            "version": 1,
+            "view": {
+                "scale": self.view.scale,
+                "offset_x": self.view.offset_x,
+                "offset_y": self.view.offset_y,
+            },
+            "points": [],
+            "curves": [],
+            "highlights": [],
+        }
+
+        for p in self.points:
+            item = {"kind": p.kind, "x": p.x, "y": p.y}
+            if p.kind == 'isect' and p.data:
+                c1, c2, idx = p.data
+                if id(c1) in c_idx and id(c2) in c_idx:
+                    item["c1"] = c_idx[id(c1)]
+                    item["c2"] = c_idx[id(c2)]
+                    item["idx"] = idx
+            elif p.kind == 'on_curve' and p.data:
+                c, param = p.data
+                if id(c) in c_idx:
+                    item["curve"] = c_idx[id(c)]
+                    item["param"] = param
+            data["points"].append(item)
+
+        for c in self.curves:
+            if isinstance(c, Line):
+                data["curves"].append({
+                    "type": "line",
+                    "a": p_idx.get(id(c.a)),
+                    "b": p_idx.get(id(c.b)),
+                })
+            elif isinstance(c, Circle):
+                data["curves"].append({
+                    "type": "circle",
+                    "c": p_idx.get(id(c.c)),
+                    "r_fixed": c.r_fixed,
+                    "r_pt_a": p_idx.get(id(c.r_pt_a)) if c.r_pt_a is not None else None,
+                    "r_a_xy": list(c.r_a_xy) if c.r_a_xy is not None else None,
+                    "r_pt_b": p_idx.get(id(c.r_pt_b)) if c.r_pt_b is not None else None,
+                    "r_b_xy": list(c.r_b_xy) if c.r_b_xy is not None else None,
+                })
+
+        for hl in self.highlights:
+            ci = c_idx.get(id(hl.curve))
+            p1i = p_idx.get(id(hl.p1))
+            p2i = p_idx.get(id(hl.p2))
+            if ci is not None and p1i is not None and p2i is not None:
+                data["highlights"].append({
+                    "curve": ci,
+                    "p1": p1i,
+                    "p2": p2i,
+                    "clockwise": hl.clockwise,
+                })
+        return data
+
+    def load_project_data(self, data):
+        pts_data = data.get("points", [])
+        cur_data = data.get("curves", [])
+        hl_data = data.get("highlights", [])
+
+        new_points = []
+        for pd in pts_data:
+            kind = pd.get("kind", "free")
+            p = Point(pd.get("x", 0.0), pd.get("y", 0.0), kind=kind, data=None)
+            new_points.append(p)
+
+        new_curves = []
+        for cd in cur_data:
+            t = cd.get("type")
+            if t == "line":
+                ai = cd.get("a")
+                bi = cd.get("b")
+                if (ai is None or bi is None or
+                        not (0 <= ai < len(new_points)) or
+                        not (0 <= bi < len(new_points))):
+                    raise ValueError("直线端点索引无效")
+                new_curves.append(Line(new_points[ai], new_points[bi]))
+            elif t == "circle":
+                ci = cd.get("c")
+                if ci is None or not (0 <= ci < len(new_points)):
+                    raise ValueError("圆心索引无效")
+                r_pt_a = None
+                if cd.get("r_pt_a") is not None:
+                    ia = cd["r_pt_a"]
+                    if not (0 <= ia < len(new_points)):
+                        raise ValueError("圆半径点 A 索引无效")
+                    r_pt_a = new_points[ia]
+                r_pt_b = None
+                if cd.get("r_pt_b") is not None:
+                    ib = cd["r_pt_b"]
+                    if not (0 <= ib < len(new_points)):
+                        raise ValueError("圆半径点 B 索引无效")
+                    r_pt_b = new_points[ib]
+                r_a_xy = tuple(cd["r_a_xy"]) if cd.get("r_a_xy") is not None else None
+                r_b_xy = tuple(cd["r_b_xy"]) if cd.get("r_b_xy") is not None else None
+                new_curves.append(Circle(
+                    new_points[ci],
+                    r_fixed=cd.get("r_fixed"),
+                    r_pt_a=r_pt_a,
+                    r_a_xy=r_a_xy,
+                    r_pt_b=r_pt_b,
+                    r_b_xy=r_b_xy,
+                ))
+            else:
+                raise ValueError("未知曲线类型")
+
+        for i, pd in enumerate(pts_data):
+            p = new_points[i]
+            if p.kind == 'isect':
+                c1i = pd.get("c1")
+                c2i = pd.get("c2")
+                idx = pd.get("idx", 0)
+                if (c1i is not None and c2i is not None and
+                        0 <= c1i < len(new_curves) and
+                        0 <= c2i < len(new_curves)):
+                    p.data = (new_curves[c1i], new_curves[c2i], idx)
+                else:
+                    p.kind = 'free'
+                    p.data = None
+            elif p.kind == 'on_curve':
+                ci = pd.get("curve")
+                param = pd.get("param", 0.0)
+                if ci is not None and 0 <= ci < len(new_curves):
+                    p.data = (new_curves[ci], param)
+                else:
+                    p.kind = 'free'
+                    p.data = None
+
+        new_highlights = []
+        for hd in hl_data:
+            ci = hd.get("curve")
+            p1i = hd.get("p1")
+            p2i = hd.get("p2")
+            if (ci is not None and p1i is not None and p2i is not None and
+                    0 <= ci < len(new_curves) and
+                    0 <= p1i < len(new_points) and
+                    0 <= p2i < len(new_points)):
+                new_highlights.append(HighlightSegment(
+                    new_curves[ci],
+                    new_points[p1i],
+                    new_points[p2i],
+                    hd.get("clockwise"),
+                ))
+
+        self.points = new_points
+        self.curves = new_curves
+        self.highlights = new_highlights
+
+        self.pending = []
+        self._reset_compass()
+        self.highlight_stage = 0
+        self.highlight_p1 = None
+        self.highlight_p2 = None
+        self.highlight_candidates = []
+        self.highlight_hover_c = None
+        self.highlight_hover_pos = None
+        self.hover = None
+        self.drag = None
+        self._drag_saved = None
+
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+
+        vd = data.get("view")
+        if isinstance(vd, dict):
+            try:
+                sc = float(vd.get("scale", self.view.scale))
+                self.view.scale = max(self.view.min_scale, min(self.view.max_scale, sc))
+                self.view.offset_x = float(vd.get("offset_x", self.view.offset_x))
+                self.view.offset_y = float(vd.get("offset_y", self.view.offset_y))
+            except Exception:
+                pass
+
+        self.view_inited = True
+        self._pending_init_view = False
+        self.cleanup()
+        self.redraw()
+
+    def action_open(self):
+        init = self.current_file or os.path.join(os.path.expanduser('~'), '未命名.json')
+        path = pick_open_file(
+            "打开项目",
+            [("尺规作图项目", "*.json"), ("所有文件", "*")],
+            init
+        )
+        if not path:
+            return
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            self.load_project_data(data)
+            self.current_file = path
+            self.update_title()
+        except Exception as e:
+            messagebox.showerror("打开失败", f"无法打开文件：\n{e}")
+
+    def action_save(self):
+        init = self.current_file or os.path.join(os.path.expanduser('~'), '未命名.json')
+        path = pick_save_file(
+            "保存项目", ".json",
+            [("尺规作图项目", "*.json"), ("所有文件", "*")],
+            init
+        )
+        if not path:
+            return
+        try:
+            data = self.serialize_project()
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            self.current_file = path
+            self.update_title()
+        except Exception as e:
+            messagebox.showerror("保存失败", f"无法保存文件：\n{e}")
+
+    def action_export(self):
+        if self.current_file:
+            init = os.path.splitext(self.current_file)[0] + '.svg'
+        else:
+            init = os.path.join(os.path.expanduser('~'), '作图.svg')
+        path = pick_save_file(
+            "导出 SVG", ".svg",
+            [("SVG 矢量图", "*.svg")],
+            init
+        )
+        if not path:
+            return
+        try:
+            self.export_svg(path)
+        except Exception as e:
+            messagebox.showerror("导出失败", f"无法导出文件：\n{e}")
+
+    def export_svg(self, path):
+        self.update_derived()
+        W = self.canvas.winfo_width()
+        H = self.canvas.winfo_height()
+        if W <= 1 or H <= 1:
+            W = int(980 * self.S)
+            H = int(700 * self.S)
+
+        v = self.view
+        lines = [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+            f'<rect width="100%" height="100%" fill="{BG}"/>',
+        ]
+
+        for cur in self.curves:
+            if not cur.valid:
+                continue
+            if isinstance(cur, Line):
+                sx1, sy1 = v.world_to_screen(cur.a.x, cur.a.y)
+                sx2, sy2 = v.world_to_screen(cur.b.x, cur.b.y)
+                dx, dy = sx2 - sx1, sy2 - sy1
+                L = math.hypot(dx, dy)
+                if L < 1e-9:
+                    continue
+                k = LINE_EXTEND_PX * self.S
+                x1 = sx1 - dx / L * k
+                y1 = sy1 - dy / L * k
+                x2 = sx1 + dx / L * k
+                y2 = sy1 + dy / L * k
+                lines.append(
+                    f'<line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
+                    f'stroke="{FG_CURVE}" stroke-width="{self.line_width:.3f}"/>'
+                )
+            else:
+                sr = cur.radius() * v.scale
+                if sr < 0.4 * self.S or sr > 1e5 * self.S:
+                    continue
+                cx, cy = v.world_to_screen(cur.c.x, cur.c.y)
+                lines.append(
+                    f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{sr:.2f}" '
+                    f'fill="none" stroke="{FG_CURVE}" stroke-width="{self.line_width:.3f}"/>'
+                )
+
+        for hl in self.highlights:
+            if not hl.valid or not hl.curve.valid or not hl.p1.valid or not hl.p2.valid:
+                continue
+            if isinstance(hl.curve, Line):
+                x1, y1 = v.world_to_screen(hl.p1.x, hl.p1.y)
+                x2, y2 = v.world_to_screen(hl.p2.x, hl.p2.y)
+                lines.append(
+                    f'<line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
+                    f'stroke="{C_HIGHLIGHT}" stroke-width="{self.highlight_width:.3f}" '
+                    f'stroke-linecap="round"/>'
+                )
+            else:
+                sr = hl.curve.radius() * v.scale
+                if sr < 0.4 * self.S:
+                    continue
+                p1x, p1y = v.world_to_screen(hl.p1.x, hl.p1.y)
+                p2x, p2y = v.world_to_screen(hl.p2.x, hl.p2.y)
+                cxw, cyw = hl.curve.c.x, hl.curve.c.y
+                ta1 = -math.degrees(math.atan2(hl.p1.y - cyw, hl.p1.x - cxw))
+                ta2 = -math.degrees(math.atan2(hl.p2.y - cyw, hl.p2.x - cxw))
+                cw = hl.clockwise
+                if cw is None:
+                    cw = ((ta2 - ta1) % 360) <= 180
+                if cw:
+                    delta = (ta2 - ta1) % 360
+                    sweep = 0
+                else:
+                    delta = (ta1 - ta2) % 360
+                    sweep = 1
+                large = 1 if delta > 180 else 0
+                lines.append(
+                    f'<path d="M {p1x:.2f} {p1y:.2f} A {sr:.2f} {sr:.2f} 0 {large} {sweep} {p2x:.2f} {p2y:.2f}" '
+                    f'fill="none" stroke="{C_HIGHLIGHT}" stroke-width="{self.highlight_width:.3f}" '
+                    f'stroke-linecap="round"/>'
+                )
+
+        for p in self.points:
+            if not p.valid:
+                continue
+            sx, sy = v.world_to_screen(p.x, p.y)
+            color = C_FREE if p.kind == 'free' else C_ISECT
+            lines.append(
+                f'<circle cx="{sx:.2f}" cy="{sy:.2f}" r="{self.point_radius:.2f}" '
+                f'fill="{color}"/>'
+            )
+
+        lines.append('</svg>')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines))
 
     # ---------------- 核心逻辑 ----------------
     def _capture_state(self):
@@ -613,6 +1061,8 @@ class App:
         self.points = []
         self.curves = []
         self.highlights = []
+        self.current_file = None
+        self.update_title()
         self.reset_pending()
         self.redraw()
         self._commit_undo(saved)
@@ -941,14 +1391,10 @@ class App:
                 for c in self.curves:
                     if not c.valid:
                         continue
-
-                    def pt_curve_dist_screen(ptx, pty, curve):
-                        wx, wy = self.view.screen_to_world(ptx, pty)
-                        return curve.dist(wx, wy) * self.view.scale
-
-                    d1 = pt_curve_dist_screen(px1, py1, c)
-                    d2 = pt_curve_dist_screen(px2, py2, c)
-
+                    wx1, wy1 = self.view.screen_to_world(px1, py1)
+                    wx2, wy2 = self.view.screen_to_world(px2, py2)
+                    d1 = c.dist(wx1, wy1) * self.view.scale
+                    d2 = c.dist(wx2, wy2) * self.view.scale
                     if d1 < tol_px and d2 < tol_px:
                         cands.append(c)
 
@@ -1093,10 +1539,10 @@ class App:
                 if p.kind == 'free':
                     new_points.append(p)
                 elif p.kind == 'isect':
-                    if p.data[0] in cs and p.data[1] in cs:
+                    if p.data and p.data[0] in cs and p.data[1] in cs:
                         new_points.append(p)
                 elif p.kind == 'on_curve':
-                    if p.data[0] in cs:
+                    if p.data and p.data[0] in cs:
                         new_points.append(p)
             if (len(new_curves) == len(self.curves)
                     and len(new_points) == len(self.points)):
@@ -1126,7 +1572,7 @@ class App:
         ps = set(self.points)
         existing = set()
         for p in self.points:
-            if p.kind == 'isect':
+            if p.kind == 'isect' and p.data:
                 c1, c2, idx = p.data
                 existing.add((id(c1), id(c2), idx))
 
@@ -1159,6 +1605,8 @@ class App:
             self.points.extend(new_points)
 
     def update_point_on_curve(self, p):
+        if not p.data:
+            return
         c, param = p.data
         if isinstance(c, Line):
             p.x = c.a.x + param * (c.b.x - c.a.x)
@@ -1185,14 +1633,35 @@ class App:
 
             for p in self.points:
                 if p.kind == 'isect':
-                    c1, c2, idx = p.data
-                    if c1.valid and c2.valid:
-                        pts = curve_intersect(c1, c2)
-                        if idx < len(pts):
-                            nx, ny = pts[idx]
-                            if (abs(p.x - nx) > 1e-9
-                                    or abs(p.y - ny) > 1e-9):
-                                p.x, p.y = nx, ny
+                    if p.data:
+                        c1, c2, idx = p.data
+                        if c1.valid and c2.valid:
+                            pts = curve_intersect(c1, c2)
+                            if idx < len(pts):
+                                nx, ny = pts[idx]
+                                if (abs(p.x - nx) > 1e-9
+                                        or abs(p.y - ny) > 1e-9):
+                                    p.x, p.y = nx, ny
+                                    changed = True
+                                if not p.valid:
+                                    p.valid = True
+                                    changed = True
+                            else:
+                                if p.valid:
+                                    p.valid = False
+                                    changed = True
+                        else:
+                            if p.valid:
+                                p.valid = False
+                                changed = True
+
+                elif p.kind == 'on_curve':
+                    if p.data:
+                        c, param = p.data
+                        if c.valid:
+                            old = (p.x, p.y)
+                            self.update_point_on_curve(p)
+                            if old != (p.x, p.y):
                                 changed = True
                             if not p.valid:
                                 p.valid = True
@@ -1201,25 +1670,6 @@ class App:
                             if p.valid:
                                 p.valid = False
                                 changed = True
-                    else:
-                        if p.valid:
-                            p.valid = False
-                            changed = True
-
-                elif p.kind == 'on_curve':
-                    c, param = p.data
-                    if c.valid:
-                        old = (p.x, p.y)
-                        self.update_point_on_curve(p)
-                        if old != (p.x, p.y):
-                            changed = True
-                        if not p.valid:
-                            p.valid = True
-                            changed = True
-                    else:
-                        if p.valid:
-                            p.valid = False
-                            changed = True
 
             tol_world = 1.0 / max(self.view.scale, 1e-9)
             for hl in self.highlights:
@@ -1257,8 +1707,7 @@ class App:
             ta2 = -math.degrees(math.atan2(hl.p2.y - cyw, hl.p2.x - cxw))
 
             if hl.clockwise is None:
-                extent_cw = (ta2 - ta1) % 360
-                hl.clockwise = (extent_cw <= 180)
+                hl.clockwise = ((ta2 - ta1) % 360) <= 180
 
             if hl.clockwise:
                 start = ta1
@@ -1280,7 +1729,6 @@ class App:
         v = self.view
         S = self.S
 
-        # 1. 基础曲线
         for cur in self.curves:
             if not cur.valid:
                 continue
@@ -1303,11 +1751,9 @@ class App:
                 cv.create_oval(cx - sr, cy - sr, cx + sr, cy + sr,
                                outline=FG_CURVE, width=self.line_width)
 
-        # 2. 已保存高亮段
         for hl in self.highlights:
             self._draw_highlight(cv, hl, v, C_HIGHLIGHT, self.highlight_width)
 
-        # 3. 高亮预览
         if (self.tool == 'highlight' and self.highlight_stage == 2
                 and self.highlight_hover_c is not None):
             c = self.highlight_hover_c
@@ -1327,7 +1773,6 @@ class App:
             self._draw_highlight(cv, preview_hl, v, C_HIGHLIGHT,
                                  self.highlight_width, dash=self.dash(4, 4))
 
-        # 4. 待选点红圈
         for obj in self.pending:
             if isinstance(obj, Point) and obj.valid:
                 sx, sy = v.world_to_screen(obj.x, obj.y)
@@ -1335,7 +1780,6 @@ class App:
                 cv.create_oval(sx - r, sy - r, sx + r, sy + r,
                                outline=C_PENDING, width=self.pending_width)
 
-        # 5. 圆规量取反馈
         if (self.tool == 'compass' and self.compass_stage == 1
                 and self.compass_start is not None):
             ax, ay = v.world_to_screen(self.compass_start[0],
@@ -1348,7 +1792,6 @@ class App:
                 cv.create_line(ax, ay, hx, hy, fill=C_COMPASS,
                                dash=self.dash(4, 3), width=max(1.0, 1.0 * S))
 
-        # 6. 圆规锁定预览
         if (self.tool == 'compass' and self.compass_stage == 2
                 and self.hover is not None and self.compass_r is not None):
             a = self.compass_point_a
@@ -1370,7 +1813,6 @@ class App:
                                outline=C_COMPASS, dash=self.dash(3, 4),
                                width=max(1.0, 1.0 * S))
 
-        # 7. 点
         for p in self.points:
             if not p.valid:
                 continue
@@ -1380,7 +1822,6 @@ class App:
             cv.create_oval(sx - r, sy - r, sx + r, sy + r,
                            fill=color, outline='')
 
-        # 8. 吸附指示器
         if self.hover is not None and self.hover[2] is not None:
             hx, hy, info = self.hover
             kind = info[0]
