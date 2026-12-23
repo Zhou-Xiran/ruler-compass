@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-尺规作图（缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出）
+尺规作图（缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出 / 仅自由半径圆周可拖动改半径）
 """
 
 import tkinter as tk
@@ -120,6 +120,16 @@ class Circle:
         self.deps = [p for p in (r_pt_a, r_pt_b) if p is not None]
         self.valid = True
 
+    def radius_is_free(self):
+        """半径是否自由：没有点依赖，且半径是固化数值"""
+        return self.r_fixed is not None and not self.deps
+
+    def set_radius(self, r):
+        """仅自由半径圆可手动改半径"""
+        if not self.radius_is_free():
+            return
+        self.r_fixed = float(r)
+
     def radius(self):
         if self.r_fixed is not None:
             return self.r_fixed
@@ -172,7 +182,6 @@ def maximize_window(root):
     sw = max(1, root.winfo_screenwidth())
     sh = max(1, root.winfo_screenheight())
 
-    # 先设一个合理的初始窗口大小，避免 WM 未及时最大化时缩成只有工具栏
     w = min(sw, max(800, int(sw * 0.85)))
     h = min(sh, max(560, int(sh * 0.85)))
     x = max(0, (sw - w) // 2)
@@ -344,7 +353,7 @@ HINTS = {
     'line_hl': '依次点击两点，作直线并高亮两点之间的线段',
     'compass': '',
     'highlight': '依次点击两点，高亮它们之间的线段/弧段',
-    'move': '拖动自由点',
+    'move': '拖动自由点，或拖动自由半径圆周改变半径（同半径自由圆联动）',
     'erase': '点击要删除的对象',
     'view': '拖动平移，滚轮缩放',
 }
@@ -358,6 +367,7 @@ C_COMPASS = '#81c784'
 C_SNAP_PT = '#ffeb3b'
 C_SNAP_CV = '#ff9800'
 C_HIGHLIGHT = '#00e5ff'
+C_MOVE_TARGET = '#ffca28'
 
 POINT_RADIUS_PX = 4.5
 HIT_POINT_PX    = 12.0
@@ -389,9 +399,14 @@ class App:
         self.tool = 'point'
         self.pending = []
         self.drag = None
+        self.drag_circle_targets = []
+        self.drag_circle_center = None
         self._drag_saved = None
         self.pan_last = None
         self.hover = None
+
+        self.move_hover_point = None
+        self.move_hover_circle = None
 
         self.highlight_stage = 0
         self.highlight_p1 = None
@@ -787,6 +802,10 @@ class App:
         self.highlight_hover_pos = None
         self.hover = None
         self.drag = None
+        self.drag_circle_targets = []
+        self.drag_circle_center = None
+        self.move_hover_point = None
+        self.move_hover_circle = None
         self._drag_saved = None
 
         self.undo_stack.clear()
@@ -974,6 +993,12 @@ class App:
         for a, b in zip(saved['points'], self.points):
             if abs(a.x - b.x) > 1e-9 or abs(a.y - b.y) > 1e-9:
                 return True
+        for a, b in zip(saved['curves'], self.curves):
+            if isinstance(a, Circle) and isinstance(b, Circle):
+                if abs(a.radius() - b.radius()) > 1e-9:
+                    return True
+                if (a.r_fixed is None) != (b.r_fixed is None):
+                    return True
         return False
 
     def _commit_undo(self, saved):
@@ -990,6 +1015,10 @@ class App:
         self.highlights = state.get('highlights', [])
         self.reset_pending()
         self.drag = None
+        self.drag_circle_targets = []
+        self.drag_circle_center = None
+        self.move_hover_point = None
+        self.move_hover_circle = None
         self._drag_saved = None
         self.redraw()
 
@@ -1011,6 +1040,8 @@ class App:
         self.tool = key
         self.reset_pending()
         self.drag = None
+        self.drag_circle_targets = []
+        self.drag_circle_center = None
         self._drag_saved = None
         self.pan_last = None
 
@@ -1021,7 +1052,7 @@ class App:
         if key == 'view':
             self.canvas.configure(cursor='fleur')
         elif key == 'move':
-            self.canvas.configure(cursor='hand2')
+            self.canvas.configure(cursor='arrow')
         else:
             self.canvas.configure(cursor='crosshair')
 
@@ -1052,6 +1083,10 @@ class App:
         self.highlight_hover_c = None
         self.highlight_hover_pos = None
         self.hover = None
+        self.drag_circle_targets = []
+        self.drag_circle_center = None
+        self.move_hover_point = None
+        self.move_hover_circle = None
         self.redraw()
 
     def clear_all(self):
@@ -1101,6 +1136,17 @@ class App:
                 hint = '点击终点'
             else:
                 hint = '多条曲线经过这两点，请点击你要高亮的那一条'
+        elif t == 'move':
+            if self.drag is not None:
+                hint = '正在移动自由点'
+            elif self.drag_circle_targets:
+                hint = '正在拖动圆周调整半径（仅自由半径圆联动）'
+            elif self.move_hover_point is not None:
+                hint = '准备移动自由点'
+            elif self.move_hover_circle is not None:
+                hint = '准备拖动自由圆周调整半径（同半径自由圆联动）'
+            else:
+                hint = HINTS['move']
         else:
             hint = HINTS[t]
         self.status.configure(text='{}　|　{}'.format(NAMES[t], hint))
@@ -1137,6 +1183,35 @@ class App:
         p = Point(wx, wy)
         self.points.append(p)
         return p
+
+    def _find_move_target(self, sx, sy):
+        p = self.nearest_point(sx, sy)
+        if p is not None and p.kind == 'free':
+            return ('point', p, [])
+
+        wx, wy = self.view.screen_to_world(sx, sy)
+        best_c = None
+        best_d = (self.hit_curve * 1.25) / self.view.scale
+        for cur in self.curves:
+            if (isinstance(cur, Circle) and cur.valid
+                    and cur.radius_is_free()):
+                d = cur.dist(wx, wy)
+                if d < best_d:
+                    best_d = d
+                    best_c = cur
+
+        if best_c is not None:
+            r0 = best_c.radius()
+            tol = max(1e-6, abs(r0) * 1e-6)
+            targets = [
+                cur for cur in self.curves
+                if (isinstance(cur, Circle) and cur.valid
+                    and cur.radius_is_free()
+                    and abs(cur.radius() - r0) <= tol)
+            ]
+            return ('circle', best_c, targets)
+
+        return None
 
     # ---------------- 吸附 ----------------
     def get_snap_target(self, sx, sy):
@@ -1226,10 +1301,23 @@ class App:
     # ---------------- 鼠标 ----------------
     def on_button1(self, e):
         if self.tool == 'move':
-            p = self.nearest_point(e.x, e.y)
-            if p is not None and p.kind == 'free':
-                self.drag = p
+            target = self._find_move_target(e.x, e.y)
+            if target is not None:
+                kind, obj, targets = target
                 self._drag_saved = self._capture_state()
+                if kind == 'point':
+                    self.drag = obj
+                    self.move_hover_point = obj
+                    self.move_hover_circle = None
+                else:
+                    self.drag_circle_targets = targets
+                    self.drag_circle_center = obj.c
+                    self.move_hover_point = None
+                    self.move_hover_circle = obj
+                self.update_status()
+                self.redraw()
+                return
+
         elif self.tool == 'view':
             self.pan_last = (e.x, e.y)
             self.canvas.configure(cursor='fleur')
@@ -1244,19 +1332,41 @@ class App:
             self.pan_last = (e.x, e.y)
             self.redraw()
             return
+
         if self.drag is not None:
             wx, wy = self.view.screen_to_world(e.x, e.y)
             self.drag.x = wx
             self.drag.y = wy
             self.redraw()
+            return
+
+        if self.drag_circle_targets and self.drag_circle_center is not None:
+            wx, wy = self.view.screen_to_world(e.x, e.y)
+            cx = self.drag_circle_center.x
+            cy = self.drag_circle_center.y
+            new_r = math.hypot(wx - cx, wy - cy)
+            if new_r < 1e-6:
+                new_r = 1e-6
+            for cur in self.drag_circle_targets:
+                cur.set_radius(new_r)
+            self.redraw()
 
     def on_release(self, e):
-        if self.drag is not None and self._drag_saved is not None:
+        if (self.drag is not None or self.drag_circle_targets) and self._drag_saved is not None:
             self._commit_undo(self._drag_saved)
             self._drag_saved = None
         self.drag = None
+        self.drag_circle_targets = []
+        self.drag_circle_center = None
         if self.tool == 'view':
             self.pan_last = None
+        if self.tool == 'move':
+            self._update_move_hover(e.x, e.y)
+            has_target = (self.move_hover_point is not None
+                          or self.move_hover_circle is not None)
+            self.canvas.configure(cursor='hand2' if has_target else 'arrow')
+        self.update_status()
+        self.redraw()
 
     def on_mb_press(self, e):
         self.pan_last = (e.x, e.y)
@@ -1275,7 +1385,7 @@ class App:
         if self.tool == 'view':
             self.canvas.configure(cursor='fleur')
         elif self.tool == 'move':
-            self.canvas.configure(cursor='hand2')
+            self.canvas.configure(cursor='arrow')
         else:
             self.canvas.configure(cursor='crosshair')
 
@@ -1288,8 +1398,44 @@ class App:
         self.view.zoom_at(e.x, e.y, factor)
         self.redraw()
 
+    def _update_move_hover(self, sx, sy):
+        target = self._find_move_target(sx, sy)
+        changed = False
+        if target is None:
+            if self.move_hover_point is not None or self.move_hover_circle is not None:
+                self.move_hover_point = None
+                self.move_hover_circle = None
+                changed = True
+            return changed
+
+        kind, obj, _targets = target
+        if kind == 'point':
+            if self.move_hover_point is not obj or self.move_hover_circle is not None:
+                self.move_hover_point = obj
+                self.move_hover_circle = None
+                changed = True
+        else:
+            if self.move_hover_point is not None or self.move_hover_circle is not obj:
+                self.move_hover_point = None
+                self.move_hover_circle = obj
+                changed = True
+        return changed
+
     def on_hover(self, e):
-        if self.tool in ('move', 'erase', 'view'):
+        if self.tool == 'move':
+            if self.drag is None and not self.drag_circle_targets:
+                changed = self._update_move_hover(e.x, e.y)
+                has_target = (self.move_hover_point is not None
+                              or self.move_hover_circle is not None)
+                self.canvas.configure(cursor='hand2' if has_target else 'arrow')
+                if changed:
+                    self.update_status()
+                    self.redraw()
+            else:
+                self.canvas.configure(cursor='hand2')
+            return
+
+        if self.tool in ('erase', 'view'):
             if self.hover is not None:
                 self.hover = None
                 self.redraw()
@@ -1326,8 +1472,16 @@ class App:
             self.redraw()
 
     def on_leave(self, e):
+        changed = False
         if self.hover is not None:
             self.hover = None
+            changed = True
+        if self.move_hover_point is not None or self.move_hover_circle is not None:
+            self.move_hover_point = None
+            self.move_hover_circle = None
+            changed = True
+        if changed:
+            self.update_status()
             self.redraw()
 
     # ---------------- 点击 ----------------
@@ -1754,6 +1908,26 @@ class App:
         for hl in self.highlights:
             self._draw_highlight(cv, hl, v, C_HIGHLIGHT, self.highlight_width)
 
+        move_point = None
+        move_circle = None
+        if self.tool == 'move':
+            if self.drag is not None:
+                move_point = self.drag
+            elif self.drag_circle_targets:
+                move_circle = self.move_hover_circle
+            else:
+                move_point = self.move_hover_point
+                move_circle = self.move_hover_circle
+
+        if move_circle is not None and move_circle.valid:
+            sr = move_circle.radius() * v.scale
+            if 0.4 * S < sr < 1e5 * S:
+                cx, cy = v.world_to_screen(move_circle.c.x, move_circle.c.y)
+                cv.create_oval(cx - sr - 3 * S, cy - sr - 3 * S,
+                               cx + sr + 3 * S, cy + sr + 3 * S,
+                               outline=C_MOVE_TARGET,
+                               width=max(2.0, 3.0 * S))
+
         if (self.tool == 'highlight' and self.highlight_stage == 2
                 and self.highlight_hover_c is not None):
             c = self.highlight_hover_c
@@ -1821,6 +1995,12 @@ class App:
             color = C_FREE if p.kind == 'free' else C_ISECT
             cv.create_oval(sx - r, sy - r, sx + r, sy + r,
                            fill=color, outline='')
+
+        if move_point is not None and move_point.valid:
+            sx, sy = v.world_to_screen(move_point.x, move_point.y)
+            r = self.point_radius + 5 * S
+            cv.create_oval(sx - r, sy - r, sx + r, sy + r,
+                           outline=C_MOVE_TARGET, width=max(2.0, 2.5 * S))
 
         if self.hover is not None and self.hover[2] is not None:
             hx, hy, info = self.hover
