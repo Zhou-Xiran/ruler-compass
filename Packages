@@ -1,14 +1,14 @@
 Package: ruler-compass
-Version: 1.5.0
+Version: 1.5.1
 Architecture: amd64
 Maintainer: Zhou Xiran <xiranzh@163.com>
 Installed-Size: 120
 Depends: python3, python3-tk
-Filename: ./ruler-compass_1.5.0_amd64.deb
-Size: 20038
-MD5sum: 0804e4516bb2b0a361f823b65ddcd594
-SHA1: d2c68fb21789746bbb9f2978b961d51c8e15b748
-SHA256: 293b9208341bdd60655c2606b58fe42859bb92863fec4cf0dc061a2ae78a45dd
+Filename: ./ruler-compass_1.5.1_amd64.deb
+Size: 20148
+MD5sum: 9e19db8cc4219ec3b9c6b0de5c629702
+SHA1: 265dfbd29bcaead175cdd9a274d295cf39d58e2d
+SHA256: 2ab31bce984c8ecdbbe95374c9caf8f1dbf52a84c3b252634179b3f08888a943
 Section: devel
 Priority: optional
 Description: Interactive ruler-and-compass construction tool
