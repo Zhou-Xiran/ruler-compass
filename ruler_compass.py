@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-尺规作图（Unix/Linux 版：缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出 / 拖动自由半径圆周改半径 / 防抖）
+尺规作图（Unix/Linux 版：缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出 / 拖动自由半径圆周改半径 / 稳定交点 / 无限直线视口裁剪 / 大圆可见弧）
 """
 
 import tkinter as tk
@@ -15,7 +15,7 @@ import shutil
 
 
 # ======================================================================
-# 一、几何运算（带相对容差，避免近切抖动）
+# 一、几何运算
 # ======================================================================
 
 def line_coeff(a, b):
@@ -73,15 +73,72 @@ def circle_circle(c1, r1, c2, r2):
     a = (r1 * r1 - r2 * r2 + d2) / (2 * d)
     h2 = r1 * r1 - a * a
     h_thr2 = 1e-12 * max(r1 * r1, 1.0)
-    if h2 <= h_thr2:
-        xm = c1[0] + a * dx / d
-        ym = c1[1] + a * dy / d
-        return [(xm, ym)]
-    h = math.sqrt(h2)
     xm = c1[0] + a * dx / d
     ym = c1[1] + a * dy / d
+    if h2 <= h_thr2:
+        return [(xm, ym)]
+    h = math.sqrt(h2)
     return [(xm - h * dy / d, ym + h * dx / d),
             (xm + h * dy / d, ym - h * dx / d)]
+
+
+def clip_line_rect(x1, y1, x2, y2, xmin, ymin, xmax, ymax):
+    """裁剪线段到矩形视口，返回 (x1, y1, x2, y2) 或 None"""
+    dx = x2 - x1
+    dy = y2 - y1
+    if abs(dx) < 1e-12 and abs(dy) < 1e-12:
+        return None
+    t0, t1 = 0.0, 1.0
+    p = [-dx, dx, -dy, dy]
+    q = [x1 - xmin, xmax - x1, y1 - ymin, ymax - y1]
+    for pi, qi in zip(p, q):
+        if abs(pi) < 1e-12:
+            if qi < 0:
+                return None
+        else:
+            t = qi / pi
+            if pi < 0:
+                if t > t1:
+                    return None
+                if t > t0:
+                    t0 = t
+            else:
+                if t < t0:
+                    return None
+                if t < t1:
+                    t1 = t
+    if t0 > t1:
+        return None
+    return (x1 + t0 * dx, y1 + t0 * dy,
+            x1 + t1 * dx, y1 + t1 * dy)
+
+
+def clip_infinite_line_rect(x1, y1, x2, y2, xmin, ymin, xmax, ymax):
+    """将过 (x1,y1)-(x2,y2) 的无限直线裁剪到矩形视口"""
+    dx = x2 - x1
+    dy = y2 - y1
+    if abs(dx) < 1e-12 and abs(dy) < 1e-12:
+        return None
+    t0 = -math.inf
+    t1 = math.inf
+    p = [-dx, dx, -dy, dy]
+    q = [x1 - xmin, xmax - x1, y1 - ymin, ymax - y1]
+    for pi, qi in zip(p, q):
+        if abs(pi) < 1e-12:
+            if qi < 0:
+                return None
+        else:
+            t = qi / pi
+            if pi < 0:
+                if t > t0:
+                    t0 = t
+            else:
+                if t < t1:
+                    t1 = t
+    if t0 > t1:
+        return None
+    return (x1 + t0 * dx, y1 + t0 * dy,
+            x1 + t1 * dx, y1 + t1 * dy)
 
 
 # ======================================================================
@@ -380,7 +437,6 @@ HIT_POINT_PX    = 12.0
 HIT_CURVE_PX    = 8.0
 SNAP_POINT_PX   = 18.0
 SNAP_CURVE_PX   = 8.0
-LINE_EXTEND_PX  = 20000.0
 MAX_UNDO        = 50
 
 
@@ -916,22 +972,17 @@ class App:
             if isinstance(cur, Line):
                 sx1, sy1 = v.world_to_screen(cur.a.x, cur.a.y)
                 sx2, sy2 = v.world_to_screen(cur.b.x, cur.b.y)
-                dx, dy = sx2 - sx1, sy2 - sy1
-                L = math.hypot(dx, dy)
-                if L < 1e-9:
+                clip = clip_infinite_line_rect(sx1, sy1, sx2, sy2, 0, 0, W, H)
+                if clip is None:
                     continue
-                k = LINE_EXTEND_PX * self.S
-                x1 = sx1 - dx / L * k
-                y1 = sy1 - dy / L * k
-                x2 = sx1 + dx / L * k
-                y2 = sy1 + dy / L * k
+                x1, y1, x2, y2 = clip
                 lines.append(
                     f'<line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
                     f'stroke="{FG_CURVE}" stroke-width="{self.line_width:.3f}"/>'
                 )
             else:
                 sr = cur.radius() * v.scale
-                if sr < 0.4 * self.S or sr > 1e5 * self.S:
+                if sr < 0.4 * self.S or sr > 1e6 * self.S:
                     continue
                 cx, cy = v.world_to_screen(cur.c.x, cur.c.y)
                 lines.append(
@@ -943,8 +994,12 @@ class App:
             if not hl.valid or not hl.curve.valid or not hl.p1.valid or not hl.p2.valid:
                 continue
             if isinstance(hl.curve, Line):
-                x1, y1 = v.world_to_screen(hl.p1.x, hl.p1.y)
-                x2, y2 = v.world_to_screen(hl.p2.x, hl.p2.y)
+                sx1, sy1 = v.world_to_screen(hl.p1.x, hl.p1.y)
+                sx2, sy2 = v.world_to_screen(hl.p2.x, hl.p2.y)
+                clip = clip_line_rect(sx1, sy1, sx2, sy2, 0, 0, W, H)
+                if clip is None:
+                    continue
+                x1, y1, x2, y2 = clip
                 lines.append(
                     f'<line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
                     f'stroke="{C_HIGHLIGHT}" stroke-width="{self.highlight_width:.3f}" '
@@ -1811,8 +1866,12 @@ class App:
                         c1, c2, idx = p.data
                         if c1.valid and c2.valid:
                             pts = curve_intersect(c1, c2)
-                            if idx < len(pts):
-                                nx, ny = pts[idx]
+                            if pts:
+                                best = min(
+                                    pts,
+                                    key=lambda q: (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2
+                                )
+                                nx, ny = best
                                 if (abs(p.x - nx) > 1e-9
                                         or abs(p.y - ny) > 1e-9):
                                     p.x, p.y = nx, ny
@@ -1860,6 +1919,69 @@ class App:
                 break
 
     # ---------------- 绘制 ----------------
+    def _draw_circle_screen(self, cv, cx, cy, sr, color, width):
+        min_r = max(0.5, 0.4 * self.S)
+        if sr <= min_r:
+            cv.create_oval(cx - min_r, cy - min_r,
+                           cx + min_r, cy + min_r,
+                           outline=color, width=width)
+            return
+
+        if sr <= 8000.0 * self.S:
+            cv.create_oval(cx - sr, cy - sr,
+                           cx + sr, cy + sr,
+                           outline=color, width=width)
+            return
+
+        W = cv.winfo_width() or int(980 * self.S)
+        H = cv.winfo_height() or int(700 * self.S)
+        pts = []
+
+        for x_edge in (0.0, float(W)):
+            dx = x_edge - cx
+            if abs(dx) <= sr:
+                rem = sr * sr - dx * dx
+                if rem >= 0:
+                    dy = math.sqrt(rem)
+                    for y_edge in (cy - dy, cy + dy):
+                        if -1e-6 <= y_edge <= H + 1e-6:
+                            pts.append((x_edge, y_edge))
+
+        for y_edge in (0.0, float(H)):
+            dy = y_edge - cy
+            if abs(dy) <= sr:
+                rem = sr * sr - dy * dy
+                if rem >= 0:
+                    dx = math.sqrt(rem)
+                    for x_edge in (cx - dx, cx + dx):
+                        if -1e-6 <= x_edge <= W + 1e-6:
+                            pts.append((x_edge, y_edge))
+
+        if len(pts) < 2:
+            return
+
+        angles = sorted(math.atan2(py - cy, px - cx) for px, py in pts)
+        n = len(angles)
+        for i in range(n):
+            a1 = angles[i]
+            a2 = angles[(i + 1) % n]
+            if i == n - 1:
+                a2 += 2 * math.pi
+            if a2 - a1 < 1e-9:
+                continue
+            am = 0.5 * (a1 + a2)
+            mx = cx + sr * math.cos(am)
+            my = cy + sr * math.sin(am)
+            if -1.0 <= mx <= W + 1.0 and -1.0 <= my <= H + 1.0:
+                steps = max(8, int((a2 - a1) * sr / (60.0 * self.S)))
+                steps = min(steps, 128)
+                poly = []
+                for k in range(steps + 1):
+                    a = a1 + (a2 - a1) * k / steps
+                    poly.append((cx + sr * math.cos(a),
+                                 cy + sr * math.sin(a)))
+                cv.create_line(poly, fill=color, width=width)
+
     def _draw_highlight(self, cv, hl, v, color, width, dash=None):
         if not hl.valid:
             return
@@ -1867,8 +1989,14 @@ class App:
         if isinstance(hl.curve, Line):
             sx1, sy1 = v.world_to_screen(hl.p1.x, hl.p1.y)
             sx2, sy2 = v.world_to_screen(hl.p2.x, hl.p2.y)
+            W = cv.winfo_width() or int(980 * self.S)
+            H = cv.winfo_height() or int(700 * self.S)
+            clip = clip_line_rect(sx1, sy1, sx2, sy2, -1, -1, W + 1, H + 1)
+            if clip is None:
+                return
+            x1, y1, x2, y2 = clip
             kw = {'dash': dash} if dash else {}
-            cv.create_line(sx1, sy1, sx2, sy2, fill=color, width=width,
+            cv.create_line(x1, y1, x2, y2, fill=color, width=width,
                            capstyle='round', **kw)
 
         elif isinstance(hl.curve, Circle):
@@ -1892,9 +2020,19 @@ class App:
 
             start = start % 360
             kw = {'dash': dash} if dash else {}
-            cv.create_arc(cx - sr, cy - sr, cx + sr, cy + sr,
-                          start=start, extent=extent, style=tk.ARC,
-                          outline=color, width=width, **kw)
+
+            if sr > 8000.0 * self.S:
+                steps = min(128, max(12, int(abs(extent) / 5)))
+                poly = []
+                for k in range(steps + 1):
+                    ang = math.radians(start + extent * k / steps)
+                    poly.append((cx + sr * math.cos(ang),
+                                 cy - sr * math.sin(ang)))
+                cv.create_line(poly, fill=color, width=width, **kw)
+            else:
+                cv.create_arc(cx - sr, cy - sr, cx + sr, cy + sr,
+                              start=start, extent=extent, style=tk.ARC,
+                              outline=color, width=width, **kw)
 
     def redraw(self):
         self.update_derived()
@@ -1902,6 +2040,8 @@ class App:
         cv.delete('all')
         v = self.view
         S = self.S
+        W = cv.winfo_width() or int(980 * S)
+        H = cv.winfo_height() or int(700 * S)
 
         for cur in self.curves:
             if not cur.valid:
@@ -1909,21 +2049,18 @@ class App:
             if isinstance(cur, Line):
                 sx1, sy1 = v.world_to_screen(cur.a.x, cur.a.y)
                 sx2, sy2 = v.world_to_screen(cur.b.x, cur.b.y)
-                dx, dy = sx2 - sx1, sy2 - sy1
-                L = math.hypot(dx, dy)
-                if L < 1e-9:
+                clip = clip_infinite_line_rect(sx1, sy1, sx2, sy2,
+                                               -1, -1, W + 1, H + 1)
+                if clip is None:
                     continue
-                k = LINE_EXTEND_PX * S
-                cv.create_line(sx1 - dx / L * k, sy1 - dy / L * k,
-                               sx1 + dx / L * k, sy1 + dy / L * k,
+                x1, y1, x2, y2 = clip
+                cv.create_line(x1, y1, x2, y2,
                                fill=FG_CURVE, width=self.line_width)
             else:
                 sr = cur.radius() * v.scale
-                if sr < 0.4 * S or sr > 1e5 * S:
-                    continue
                 cx, cy = v.world_to_screen(cur.c.x, cur.c.y)
-                cv.create_oval(cx - sr, cy - sr, cx + sr, cy + sr,
-                               outline=FG_CURVE, width=self.line_width)
+                self._draw_circle_screen(cv, cx, cy, sr,
+                                         FG_CURVE, self.line_width)
 
         for hl in self.highlights:
             self._draw_highlight(cv, hl, v, C_HIGHLIGHT, self.highlight_width)
@@ -1941,12 +2078,10 @@ class App:
 
         if move_circle is not None and move_circle.valid:
             sr = move_circle.radius() * v.scale
-            if 0.4 * S < sr < 1e5 * S:
-                cx, cy = v.world_to_screen(move_circle.c.x, move_circle.c.y)
-                cv.create_oval(cx - sr - 3 * S, cy - sr - 3 * S,
-                               cx + sr + 3 * S, cy + sr + 3 * S,
-                               outline=C_MOVE_TARGET,
-                               width=max(2.0, 3.0 * S))
+            cx, cy = v.world_to_screen(move_circle.c.x, move_circle.c.y)
+            extra = 3 * S
+            self._draw_circle_screen(cv, cx, cy, sr + extra,
+                                     C_MOVE_TARGET, max(2.0, 3.0 * S))
 
         if (self.tool == 'highlight' and self.highlight_stage == 2
                 and self.highlight_hover_c is not None):
@@ -2002,15 +2137,15 @@ class App:
                 r_cur = self.compass_r
             sr = r_cur * v.scale
             hx, hy = self.hover[0], self.hover[1]
-            if 0.4 * S < sr < 1e5 * S:
-                cv.create_oval(hx - sr, hy - sr, hx + sr, hy + sr,
-                               outline=C_COMPASS, dash=self.dash(3, 4),
-                               width=max(1.0, 1.0 * S))
+            self._draw_circle_screen(cv, hx, hy, sr,
+                                     C_COMPASS, max(1.0, 1.0 * S))
 
         for p in self.points:
             if not p.valid:
                 continue
             sx, sy = v.world_to_screen(p.x, p.y)
+            if not (-50 <= sx <= W + 50 and -50 <= sy <= H + 50):
+                continue
             r = self.point_radius
             color = C_FREE if p.kind == 'free' else C_ISECT
             cv.create_oval(sx - r, sy - r, sx + r, sy + r,
