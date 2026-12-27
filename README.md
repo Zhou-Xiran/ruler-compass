@@ -64,10 +64,10 @@ sudo apt install ruler-compass
     cd build
     cpack
 
-生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.5.0_amd64.deb`）。
-以ruler-compass_1.5.0_amd64.deb为例的手动安装命令（仅限Debian系）（会自动处理 `python3` 和 `python3-tk` 依赖）：
+生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.5.1_amd64.deb`）。
+以ruler-compass_1.5.1_amd64.deb为例的手动安装命令（仅限Debian系）（会自动处理 `python3` 和 `python3-tk` 依赖）：
 
-    sudo apt install ./ruler-compass_1.5.0_amd64.deb
+    sudo apt install ./ruler-compass_1.5.1_amd64.deb
 
 ## 工具
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-尺规作图（缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出 / 仅自由半径圆周可拖动改半径）
+尺规作图（Unix/Linux 版：缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出 / 拖动自由半径圆周改半径 / 防抖）
 """
 
 import tkinter as tk
@@ -15,7 +15,7 @@ import shutil
 
 
 # ======================================================================
-# 一、几何运算
+# 一、几何运算（带相对容差，避免近切抖动）
 # ======================================================================
 
 def line_coeff(a, b):
@@ -45,16 +45,18 @@ def line_circle(p1, p2, c, r):
     B = 2 * (fx * dx + fy * dy)
     C = fx * fx + fy * fy - r * r
     disc = B * B - 4 * A * C
-    if disc < -1e-9:
+    scale = max(A * max(r * r, 1.0), 1.0)
+    tol = 1e-10 * scale
+    if disc < -tol:
         return []
-    disc = max(disc, 0.0)
+    if disc <= tol:
+        t = -B / (2 * A)
+        return [(p1[0] + t * dx, p1[1] + t * dy)]
     s = math.sqrt(disc)
     t1 = (-B - s) / (2 * A)
     t2 = (-B + s) / (2 * A)
-    pts = [(p1[0] + t1 * dx, p1[1] + t1 * dy)]
-    if abs(t1 - t2) > 1e-9:
-        pts.append((p1[0] + t2 * dx, p1[1] + t2 * dy))
-    return pts
+    return [(p1[0] + t1 * dx, p1[1] + t1 * dy),
+            (p1[0] + t2 * dx, p1[1] + t2 * dy)]
 
 
 def circle_circle(c1, r1, c2, r2):
@@ -63,15 +65,21 @@ def circle_circle(c1, r1, c2, r2):
     d = math.sqrt(d2)
     if d < 1e-12:
         return []
-    if d > r1 + r2 + 1e-9 or d < abs(r1 - r2) - 1e-9:
+    eps = 1e-10 * max(r1, r2, d, 1.0)
+    if d > r1 + r2 + eps:
+        return []
+    if d < abs(r1 - r2) - eps:
         return []
     a = (r1 * r1 - r2 * r2 + d2) / (2 * d)
-    h2 = max(r1 * r1 - a * a, 0.0)
+    h2 = r1 * r1 - a * a
+    h_thr2 = 1e-12 * max(r1 * r1, 1.0)
+    if h2 <= h_thr2:
+        xm = c1[0] + a * dx / d
+        ym = c1[1] + a * dy / d
+        return [(xm, ym)]
     h = math.sqrt(h2)
     xm = c1[0] + a * dx / d
     ym = c1[1] + a * dy / d
-    if h < 1e-9:
-        return [(xm, ym)]
     return [(xm - h * dy / d, ym + h * dx / d),
             (xm + h * dy / d, ym - h * dx / d)]
 
@@ -121,11 +129,9 @@ class Circle:
         self.valid = True
 
     def radius_is_free(self):
-        """半径是否自由：没有点依赖，且半径是固化数值"""
         return self.r_fixed is not None and not self.deps
 
     def set_radius(self, r):
-        """仅自由半径圆可手动改半径"""
         if not self.radius_is_free():
             return
         self.r_fixed = float(r)
@@ -388,6 +394,7 @@ class App:
         self._last_screen_size = (0, 0)
         self._pending_init_view = True
         self.current_file = None
+        self._redraw_pending = False
 
         self.S = 1.0
         self.apply_scale(self._calc_scale())
@@ -450,6 +457,15 @@ class App:
         root.bind_all('<Control-o>', lambda e: self.action_open())
         root.bind_all('<Control-s>', lambda e: self.action_save())
         root.bind_all('<Control-e>', lambda e: self.action_export())
+
+    def request_redraw(self):
+        if not self._redraw_pending:
+            self._redraw_pending = True
+            self.root.after_idle(self._do_redraw)
+
+    def _do_redraw(self):
+        self._redraw_pending = False
+        self.redraw()
 
     def _after_start(self):
         maximize_window(self.root)
@@ -1330,14 +1346,14 @@ class App:
             dy = e.y - self.pan_last[1]
             self.view.pan(dx, dy)
             self.pan_last = (e.x, e.y)
-            self.redraw()
+            self.request_redraw()
             return
 
         if self.drag is not None:
             wx, wy = self.view.screen_to_world(e.x, e.y)
             self.drag.x = wx
             self.drag.y = wy
-            self.redraw()
+            self.request_redraw()
             return
 
         if self.drag_circle_targets and self.drag_circle_center is not None:
@@ -1347,9 +1363,13 @@ class App:
             new_r = math.hypot(wx - cx, wy - cy)
             if new_r < 1e-6:
                 new_r = 1e-6
+            changed = False
             for cur in self.drag_circle_targets:
-                cur.set_radius(new_r)
-            self.redraw()
+                if abs(cur.radius() - new_r) > 1e-9:
+                    cur.set_radius(new_r)
+                    changed = True
+            if changed:
+                self.request_redraw()
 
     def on_release(self, e):
         if (self.drag is not None or self.drag_circle_targets) and self._drag_saved is not None:
@@ -1378,7 +1398,7 @@ class App:
             dy = e.y - self.pan_last[1]
             self.view.pan(dx, dy)
             self.pan_last = (e.x, e.y)
-            self.redraw()
+            self.request_redraw()
 
     def on_mb_release(self, e):
         self.pan_last = None
@@ -1392,11 +1412,11 @@ class App:
     def on_wheel(self, e):
         factor = 1.12 if e.delta > 0 else 1 / 1.12
         self.view.zoom_at(e.x, e.y, factor)
-        self.redraw()
+        self.request_redraw()
 
     def on_wheel_linux(self, e, factor):
         self.view.zoom_at(e.x, e.y, factor)
-        self.redraw()
+        self.request_redraw()
 
     def _update_move_hover(self, sx, sy):
         target = self._find_move_target(sx, sy)
@@ -1430,7 +1450,7 @@ class App:
                 self.canvas.configure(cursor='hand2' if has_target else 'arrow')
                 if changed:
                     self.update_status()
-                    self.redraw()
+                    self.request_redraw()
             else:
                 self.canvas.configure(cursor='hand2')
             return
@@ -1453,7 +1473,7 @@ class App:
                     best_c = c
             if self.highlight_hover_c != best_c:
                 self.highlight_hover_c = best_c
-            self.redraw()
+            self.request_redraw()
 
         if self.snap_enabled and not self.shift_pressed:
             sx, sy, info = self.get_snap_target(e.x, e.y)
@@ -1463,13 +1483,13 @@ class App:
         new_hover = (sx, sy, info)
         if self.hover is None:
             self.hover = new_hover
-            self.redraw()
+            self.request_redraw()
             return
         if (abs(self.hover[0] - sx) > 1 or
                 abs(self.hover[1] - sy) > 1 or
                 self.hover[2] != info):
             self.hover = new_hover
-            self.redraw()
+            self.request_redraw()
 
     def on_leave(self, e):
         changed = False
@@ -1482,7 +1502,7 @@ class App:
             changed = True
         if changed:
             self.update_status()
-            self.redraw()
+            self.request_redraw()
 
     # ---------------- 点击 ----------------
     def click(self, sx, sy):
