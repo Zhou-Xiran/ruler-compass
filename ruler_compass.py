@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-尺规作图（Unix/Linux 版：缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出 / 拖动自由半径圆周改半径 / 稳定交点 / 无限直线视口裁剪 / 大圆可见弧）
+尺规作图（Unix/Linux 版：缩放 / 平移 / 分级吸附 / 圆规量取 / 交点自动 / 撤销重做 / 线段高亮 / 相对分辨率自适应 / 打开保存导出 / 拖动自由半径圆周改半径 / 稳定交点 / 直线视口裁剪 / 大圆可见弧 / 全屏背景覆盖防残留）
 """
 
 import tkinter as tk
@@ -83,7 +83,6 @@ def circle_circle(c1, r1, c2, r2):
 
 
 def clip_line_rect(x1, y1, x2, y2, xmin, ymin, xmax, ymax):
-    """裁剪线段到矩形视口，返回 (x1, y1, x2, y2) 或 None"""
     dx = x2 - x1
     dy = y2 - y1
     if abs(dx) < 1e-12 and abs(dy) < 1e-12:
@@ -114,7 +113,6 @@ def clip_line_rect(x1, y1, x2, y2, xmin, ymin, xmax, ymax):
 
 
 def clip_infinite_line_rect(x1, y1, x2, y2, xmin, ymin, xmax, ymax):
-    """将过 (x1,y1)-(x2,y2) 的无限直线裁剪到矩形视口"""
     dx = x2 - x1
     dy = y2 - y1
     if abs(dx) < 1e-12 and abs(dy) < 1e-12:
@@ -450,7 +448,8 @@ class App:
         self._last_screen_size = (0, 0)
         self._pending_init_view = True
         self.current_file = None
-        self._redraw_pending = False
+        self._redraw_after_id = None
+        self._in_redraw = False
 
         self.S = 1.0
         self.apply_scale(self._calc_scale())
@@ -514,14 +513,36 @@ class App:
         root.bind_all('<Control-s>', lambda e: self.action_save())
         root.bind_all('<Control-e>', lambda e: self.action_export())
 
+    def _canvas_size(self):
+        cv = self.canvas
+        W = cv.winfo_width()
+        H = cv.winfo_height()
+        if W <= 1:
+            W = self.root.winfo_width()
+        if H <= 1:
+            H = self.root.winfo_height()
+        if W <= 1:
+            W = int(980 * self.S)
+        if H <= 1:
+            H = int(700 * self.S)
+        return W, H
+
     def request_redraw(self):
-        if not self._redraw_pending:
-            self._redraw_pending = True
-            self.root.after_idle(self._do_redraw)
+        if self._redraw_after_id is None:
+            self._redraw_after_id = self.root.after_idle(self._do_redraw)
+
+    def cancel_pending_redraw(self):
+        if self._redraw_after_id is not None:
+            try:
+                self.root.after_cancel(self._redraw_after_id)
+            except Exception:
+                pass
+            self._redraw_after_id = None
 
     def _do_redraw(self):
-        self._redraw_pending = False
-        self.redraw()
+        self._redraw_after_id = None
+        if not self._in_redraw:
+            self.redraw()
 
     def _after_start(self):
         maximize_window(self.root)
@@ -531,7 +552,7 @@ class App:
         self.root.update_idletasks()
         w = self.canvas.winfo_width()
         h = self.canvas.winfo_height()
-        if w > 50 and h > 50:
+        if w > 10 and h > 10:
             self.view.reset(w, h)
             self.view_inited = True
             self._pending_init_view = False
@@ -691,6 +712,10 @@ class App:
         c.bind('<Configure>', self.on_configure)
 
     def on_configure(self, e):
+        if self._in_redraw:
+            self.request_redraw()
+            return
+
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
         if (sw, sh) != self._last_screen_size:
@@ -700,7 +725,7 @@ class App:
                 self.apply_scale(new_S)
             self.root.after(10, lambda: maximize_window(self.root))
 
-        if (self._pending_init_view and e.width > 200 and e.height > 150):
+        if (self._pending_init_view and e.width > 20 and e.height > 20):
             self.view.reset(e.width, e.height)
             self.view_inited = True
             self._pending_init_view = False
@@ -953,11 +978,7 @@ class App:
 
     def export_svg(self, path):
         self.update_derived()
-        W = self.canvas.winfo_width()
-        H = self.canvas.winfo_height()
-        if W <= 1 or H <= 1:
-            W = int(980 * self.S)
-            H = int(700 * self.S)
+        W, H = self._canvas_size()
 
         v = self.view
         lines = [
@@ -1081,16 +1102,13 @@ class App:
         self.redo_stack.clear()
 
     def _apply_state(self, state):
+        self.cancel_pending_redraw()
         self.points = state['points']
         self.curves = state['curves']
         self.highlights = state.get('highlights', [])
-        self.reset_pending()
         self.drag = None
-        self.drag_circle_targets = []
-        self.drag_circle_center = None
-        self.move_hover_point = None
-        self.move_hover_circle = None
         self._drag_saved = None
+        self.reset_pending(redraw=False)
         self.redraw()
 
     def undo(self):
@@ -1139,12 +1157,11 @@ class App:
         self.compass_r = None
 
     def reset_view(self):
-        w = self.canvas.winfo_width() or self.root.winfo_width() or int(980 * self.S)
-        h = self.canvas.winfo_height() or self.root.winfo_height() or int(700 * self.S)
+        w, h = self._canvas_size()
         self.view.reset(w, h)
         self.redraw()
 
-    def reset_pending(self):
+    def reset_pending(self, redraw=True):
         self.pending = []
         self._reset_compass()
         self.highlight_stage = 0
@@ -1158,7 +1175,8 @@ class App:
         self.drag_circle_center = None
         self.move_hover_point = None
         self.move_hover_circle = None
-        self.redraw()
+        if redraw:
+            self.redraw()
 
     def clear_all(self):
         if not self.points and not self.curves and not self.highlights:
@@ -1933,8 +1951,7 @@ class App:
                            outline=color, width=width)
             return
 
-        W = cv.winfo_width() or int(980 * self.S)
-        H = cv.winfo_height() or int(700 * self.S)
+        W, H = self._canvas_size()
         pts = []
 
         for x_edge in (0.0, float(W)):
@@ -1989,8 +2006,7 @@ class App:
         if isinstance(hl.curve, Line):
             sx1, sy1 = v.world_to_screen(hl.p1.x, hl.p1.y)
             sx2, sy2 = v.world_to_screen(hl.p2.x, hl.p2.y)
-            W = cv.winfo_width() or int(980 * self.S)
-            H = cv.winfo_height() or int(700 * self.S)
+            W, H = self._canvas_size()
             clip = clip_line_rect(sx1, sy1, sx2, sy2, -1, -1, W + 1, H + 1)
             if clip is None:
                 return
@@ -2035,156 +2051,164 @@ class App:
                               outline=color, width=width, **kw)
 
     def redraw(self):
-        self.update_derived()
-        cv = self.canvas
-        cv.delete('all')
-        v = self.view
-        S = self.S
-        W = cv.winfo_width() or int(980 * S)
-        H = cv.winfo_height() or int(700 * S)
+        if self._in_redraw:
+            self.request_redraw()
+            return
+        self._in_redraw = True
+        try:
+            self.update_derived()
+            cv = self.canvas
+            W, H = self._canvas_size()
+            cv.delete('all')
+            cv.create_rectangle(0, 0, W, H, fill=BG, outline='')
 
-        for cur in self.curves:
-            if not cur.valid:
-                continue
-            if isinstance(cur, Line):
-                sx1, sy1 = v.world_to_screen(cur.a.x, cur.a.y)
-                sx2, sy2 = v.world_to_screen(cur.b.x, cur.b.y)
-                clip = clip_infinite_line_rect(sx1, sy1, sx2, sy2,
-                                               -1, -1, W + 1, H + 1)
-                if clip is None:
+            v = self.view
+            S = self.S
+
+            for cur in self.curves:
+                if not cur.valid:
                     continue
-                x1, y1, x2, y2 = clip
-                cv.create_line(x1, y1, x2, y2,
-                               fill=FG_CURVE, width=self.line_width)
-            else:
-                sr = cur.radius() * v.scale
-                cx, cy = v.world_to_screen(cur.c.x, cur.c.y)
-                self._draw_circle_screen(cv, cx, cy, sr,
-                                         FG_CURVE, self.line_width)
+                if isinstance(cur, Line):
+                    sx1, sy1 = v.world_to_screen(cur.a.x, cur.a.y)
+                    sx2, sy2 = v.world_to_screen(cur.b.x, cur.b.y)
+                    clip = clip_infinite_line_rect(sx1, sy1, sx2, sy2,
+                                                   -1, -1, W + 1, H + 1)
+                    if clip is None:
+                        continue
+                    x1, y1, x2, y2 = clip
+                    cv.create_line(x1, y1, x2, y2,
+                                   fill=FG_CURVE, width=self.line_width)
+                else:
+                    sr = cur.radius() * v.scale
+                    cx, cy = v.world_to_screen(cur.c.x, cur.c.y)
+                    self._draw_circle_screen(cv, cx, cy, sr,
+                                             FG_CURVE, self.line_width)
 
-        for hl in self.highlights:
-            self._draw_highlight(cv, hl, v, C_HIGHLIGHT, self.highlight_width)
+            for hl in self.highlights:
+                self._draw_highlight(cv, hl, v, C_HIGHLIGHT, self.highlight_width)
 
-        move_point = None
-        move_circle = None
-        if self.tool == 'move':
-            if self.drag is not None:
-                move_point = self.drag
-            elif self.drag_circle_targets:
-                move_circle = self.move_hover_circle
-            else:
-                move_point = self.move_hover_point
-                move_circle = self.move_hover_circle
+            move_point = None
+            move_circle = None
+            if self.tool == 'move':
+                if self.drag is not None:
+                    move_point = self.drag
+                elif self.drag_circle_targets:
+                    move_circle = self.move_hover_circle
+                else:
+                    move_point = self.move_hover_point
+                    move_circle = self.move_hover_circle
 
-        if move_circle is not None and move_circle.valid:
-            sr = move_circle.radius() * v.scale
-            cx, cy = v.world_to_screen(move_circle.c.x, move_circle.c.y)
-            extra = 3 * S
-            self._draw_circle_screen(cv, cx, cy, sr + extra,
-                                     C_MOVE_TARGET, max(2.0, 3.0 * S))
+            if move_circle is not None and move_circle.valid:
+                sr = move_circle.radius() * v.scale
+                cx, cy = v.world_to_screen(move_circle.c.x, move_circle.c.y)
+                extra = 3 * S
+                self._draw_circle_screen(cv, cx, cy, sr + extra,
+                                         C_MOVE_TARGET, max(2.0, 3.0 * S))
 
-        if (self.tool == 'highlight' and self.highlight_stage == 2
-                and self.highlight_hover_c is not None):
-            c = self.highlight_hover_c
-            wx, wy = self.highlight_hover_pos
-            p1 = self.highlight_p1
-            p2 = self.highlight_p2
-            clockwise = None
-            if isinstance(c, Circle):
-                cx, cy = c.c.x, c.c.y
-                ta1 = -math.degrees(math.atan2(p1.y - cy, p1.x - cx))
-                ta2 = -math.degrees(math.atan2(p2.y - cy, p2.x - cx))
-                tap = -math.degrees(math.atan2(wy - cy, wx - cx))
-                extent_cw = (ta2 - ta1) % 360
-                diff = (tap - ta1) % 360
-                clockwise = (diff <= extent_cw)
-            preview_hl = HighlightSegment(c, p1, p2, clockwise)
-            self._draw_highlight(cv, preview_hl, v, C_HIGHLIGHT,
-                                 self.highlight_width, dash=self.dash(4, 4))
+            if (self.tool == 'highlight' and self.highlight_stage == 2
+                    and self.highlight_hover_c is not None):
+                c = self.highlight_hover_c
+                wx, wy = self.highlight_hover_pos
+                p1 = self.highlight_p1
+                p2 = self.highlight_p2
+                clockwise = None
+                if isinstance(c, Circle):
+                    cx, cy = c.c.x, c.c.y
+                    ta1 = -math.degrees(math.atan2(p1.y - cy, p1.x - cx))
+                    ta2 = -math.degrees(math.atan2(p2.y - cy, p2.x - cx))
+                    tap = -math.degrees(math.atan2(wy - cy, wx - cx))
+                    extent_cw = (ta2 - ta1) % 360
+                    diff = (tap - ta1) % 360
+                    clockwise = (diff <= extent_cw)
+                preview_hl = HighlightSegment(c, p1, p2, clockwise)
+                self._draw_highlight(cv, preview_hl, v, C_HIGHLIGHT,
+                                     self.highlight_width, dash=self.dash(4, 4))
 
-        for obj in self.pending:
-            if isinstance(obj, Point) and obj.valid:
-                sx, sy = v.world_to_screen(obj.x, obj.y)
-                r = 8 * S
-                cv.create_oval(sx - r, sy - r, sx + r, sy + r,
-                               outline=C_PENDING, width=self.pending_width)
+            for obj in self.pending:
+                if isinstance(obj, Point) and obj.valid:
+                    sx, sy = v.world_to_screen(obj.x, obj.y)
+                    r = 8 * S
+                    cv.create_oval(sx - r, sy - r, sx + r, sy + r,
+                                   outline=C_PENDING, width=self.pending_width)
 
-        if (self.tool == 'compass' and self.compass_stage == 1
-                and self.compass_start is not None):
-            ax, ay = v.world_to_screen(self.compass_start[0],
-                                       self.compass_start[1])
-            r = 5 * S
-            cv.create_oval(ax - r, ay - r, ax + r, ay + r,
-                           outline=C_COMPASS, width=max(1.0, 1.5 * S))
-            if self.hover is not None:
+            if (self.tool == 'compass' and self.compass_stage == 1
+                    and self.compass_start is not None):
+                ax, ay = v.world_to_screen(self.compass_start[0],
+                                           self.compass_start[1])
+                r = 5 * S
+                cv.create_oval(ax - r, ay - r, ax + r, ay + r,
+                               outline=C_COMPASS, width=max(1.0, 1.5 * S))
+                if self.hover is not None:
+                    hx, hy = self.hover[0], self.hover[1]
+                    cv.create_line(ax, ay, hx, hy, fill=C_COMPASS,
+                                   dash=self.dash(4, 3), width=max(1.0, 1.0 * S))
+
+            if (self.tool == 'compass' and self.compass_stage == 2
+                    and self.hover is not None and self.compass_r is not None):
+                a = self.compass_point_a
+                b = self.compass_point_b
+                if a is not None and b is not None:
+                    r_cur = math.hypot(b.x - a.x, b.y - a.y)
+                elif a is not None:
+                    r_cur = math.hypot(self.compass_end[0] - a.x,
+                                       self.compass_end[1] - a.y)
+                elif b is not None:
+                    r_cur = math.hypot(b.x - self.compass_start[0],
+                                       b.y - self.compass_start[1])
+                else:
+                    r_cur = self.compass_r
+                sr = r_cur * v.scale
                 hx, hy = self.hover[0], self.hover[1]
-                cv.create_line(ax, ay, hx, hy, fill=C_COMPASS,
-                               dash=self.dash(4, 3), width=max(1.0, 1.0 * S))
+                self._draw_circle_screen(cv, hx, hy, sr,
+                                         C_COMPASS, max(1.0, 1.0 * S))
 
-        if (self.tool == 'compass' and self.compass_stage == 2
-                and self.hover is not None and self.compass_r is not None):
-            a = self.compass_point_a
-            b = self.compass_point_b
-            if a is not None and b is not None:
-                r_cur = math.hypot(b.x - a.x, b.y - a.y)
-            elif a is not None:
-                r_cur = math.hypot(self.compass_end[0] - a.x,
-                                   self.compass_end[1] - a.y)
-            elif b is not None:
-                r_cur = math.hypot(b.x - self.compass_start[0],
-                                   b.y - self.compass_start[1])
-            else:
-                r_cur = self.compass_r
-            sr = r_cur * v.scale
-            hx, hy = self.hover[0], self.hover[1]
-            self._draw_circle_screen(cv, hx, hy, sr,
-                                     C_COMPASS, max(1.0, 1.0 * S))
+            for p in self.points:
+                if not p.valid:
+                    continue
+                sx, sy = v.world_to_screen(p.x, p.y)
+                if not (-50 <= sx <= W + 50 and -50 <= sy <= H + 50):
+                    continue
+                r = self.point_radius
+                color = C_FREE if p.kind == 'free' else C_ISECT
+                cv.create_oval(sx - r, sy - r, sx + r, sy + r,
+                               fill=color, outline='')
 
-        for p in self.points:
-            if not p.valid:
-                continue
-            sx, sy = v.world_to_screen(p.x, p.y)
-            if not (-50 <= sx <= W + 50 and -50 <= sy <= H + 50):
-                continue
-            r = self.point_radius
-            color = C_FREE if p.kind == 'free' else C_ISECT
-            cv.create_oval(sx - r, sy - r, sx + r, sy + r,
-                           fill=color, outline='')
+            if move_point is not None and move_point.valid:
+                sx, sy = v.world_to_screen(move_point.x, move_point.y)
+                r = self.point_radius + 5 * S
+                cv.create_oval(sx - r, sy - r, sx + r, sy + r,
+                               outline=C_MOVE_TARGET, width=max(2.0, 2.5 * S))
 
-        if move_point is not None and move_point.valid:
-            sx, sy = v.world_to_screen(move_point.x, move_point.y)
-            r = self.point_radius + 5 * S
-            cv.create_oval(sx - r, sy - r, sx + r, sy + r,
-                           outline=C_MOVE_TARGET, width=max(2.0, 2.5 * S))
+            if self.hover is not None and self.hover[2] is not None:
+                hx, hy, info = self.hover
+                kind = info[0]
+                if kind == 'point':
+                    r12 = 12 * S
+                    r15 = 15 * S
+                    r5 = 5 * S
+                    cv.create_oval(hx - r12, hy - r12, hx + r12, hy + r12,
+                                   outline=C_SNAP_PT, width=max(1.0, 2.5 * S))
+                    w = max(1.0, 2.0 * S)
+                    cv.create_line(hx - r15, hy, hx - r5, hy,
+                                   fill=C_SNAP_PT, width=w)
+                    cv.create_line(hx + r5, hy, hx + r15, hy,
+                                   fill=C_SNAP_PT, width=w)
+                    cv.create_line(hx, hy - r15, hx, hy - r5,
+                                   fill=C_SNAP_PT, width=w)
+                    cv.create_line(hx, hy + r5, hx, hy + r15,
+                                   fill=C_SNAP_PT, width=w)
+                elif kind == 'on_curve':
+                    r6 = 6 * S
+                    r2 = 2 * S
+                    cv.create_rectangle(hx - r6, hy - r6, hx + r6, hy + r6,
+                                        outline=C_SNAP_CV, width=max(1.0, 2.0 * S))
+                    cv.create_oval(hx - r2, hy - r2, hx + r2, hy + r2,
+                                   fill=C_SNAP_CV, outline='')
 
-        if self.hover is not None and self.hover[2] is not None:
-            hx, hy, info = self.hover
-            kind = info[0]
-            if kind == 'point':
-                r12 = 12 * S
-                r15 = 15 * S
-                r5 = 5 * S
-                cv.create_oval(hx - r12, hy - r12, hx + r12, hy + r12,
-                               outline=C_SNAP_PT, width=max(1.0, 2.5 * S))
-                w = max(1.0, 2.0 * S)
-                cv.create_line(hx - r15, hy, hx - r5, hy,
-                               fill=C_SNAP_PT, width=w)
-                cv.create_line(hx + r5, hy, hx + r15, hy,
-                               fill=C_SNAP_PT, width=w)
-                cv.create_line(hx, hy - r15, hx, hy - r5,
-                               fill=C_SNAP_PT, width=w)
-                cv.create_line(hx, hy + r5, hx, hy + r15,
-                               fill=C_SNAP_PT, width=w)
-            elif kind == 'on_curve':
-                r6 = 6 * S
-                r2 = 2 * S
-                cv.create_rectangle(hx - r6, hy - r6, hx + r6, hy + r6,
-                                    outline=C_SNAP_CV, width=max(1.0, 2.0 * S))
-                cv.create_oval(hx - r2, hy - r2, hx + r2, hy + r2,
-                               fill=C_SNAP_CV, outline='')
-
-        self._update_undo_buttons()
-        self.update_status()
+            self._update_undo_buttons()
+            self.update_status()
+        finally:
+            self._in_redraw = False
 
     def _update_undo_buttons(self):
         self.undo_btn.configure(
