@@ -14,31 +14,81 @@
     <p>
       An interactive geometric construction program using only an unmarked
       ruler and a compass. Supports dynamic points, automatic intersections,
-      compass radius locking/free dragging, segment highlighting, undo/redo,
-      opening/saving projects and exporting SVG.
+      compass radius locking and free-radius dragging, segment/arc
+      highlighting, undo/redo, opening/saving projects and exporting SVG.
     </p>
     <p xml:lang="zh_CN">
       只使用无刻度直尺与圆规的交互式尺规作图程序，支持动态交点、圆规量取与
       自由半径拖动、线段/弧段高亮、撤销重做、项目保存与 SVG 导出。
     </p>
+    <ul>
+      <li>Dynamic points, lines, circles and automatic intersections</li>
+      <li>Compass locking and free-radius circle dragging</li>
+      <li>Segment and arc highlighting with dynamic geometry</li>
+      <li>Open/save JSON projects and export SVG</li>
+    </ul>
+    <p xml:lang="zh_CN">
+      主要功能：动态点、直线、圆与自动交点；圆规张角锁定与自由半径圆周拖动；
+      支持动态几何的线段/弧段高亮；打开/保存 JSON 项目并导出 SVG。
+    </p>
   </description>
 
   <launchable type="desktop-id">io.github.zhouxiran.ruler-compass.desktop</launchable>
+
   <provides>
     <binary>ruler-compass</binary>
   </provides>
 
+  <categories>
+    <category>Education</category>
+    <category>Science</category>
+    <category>Math</category>
+  </categories>
+
+  <keywords>
+    <keyword>geometry</keyword>
+    <keyword>compass</keyword>
+    <keyword>ruler</keyword>
+    <keyword>construction</keyword>
+    <keyword>尺规</keyword>
+    <keyword>几何</keyword>
+    <keyword>作图</keyword>
+  </keywords>
+
   <url type="homepage">https://github.com/Zhou-Xiran/ruler-compass</url>
   <url type="bugtracker">https://github.com/Zhou-Xiran/ruler-compass/issues</url>
+  <url type="vcs-browser">https://github.com/Zhou-Xiran/ruler-compass</url>
 
   <developer id="io.github.zhouxiran">
     <name>Zhou Xiran</name>
   </developer>
 
+  <content_rating type="oars-1.1"/>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Interactive ruler-and-compass construction</caption>
+      <caption xml:lang="zh_CN">交互式尺规作图</caption>
+      <image>https://raw.githubusercontent.com/Zhou-Xiran/ruler-compass/main/docs/screenshots/main.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Dynamic segment highlighting</caption>
+      <caption xml:lang="zh_CN">动态线段高亮</caption>
+      <image>https://raw.githubusercontent.com/Zhou-Xiran/ruler-compass/main/docs/screenshots/highlight.png</image>
+    </screenshot>
+  </screenshots>
+
   <releases>
+    <release version="1.6.1" date="2027-01-01">
+      <description>
+        <p>Improve AppStream metadata: screenshots, content rating and bilingual release notes.</p>
+        <p xml:lang="zh_CN">完善 AppStream 元数据：预览图、年龄分级与中英文更新说明。</p>
+      </description>
+    </release>
     <release version="1.6.0" date="2027-01-01">
       <description>
         <p>Add AppStream metadata for software centers.</p>
+        <p xml:lang="zh_CN">添加 AppStream 元数据，软件中心可显示应用信息。</p>
       </description>
     </release>
     <release version="1.5.3" date="2026-12-31"/>
