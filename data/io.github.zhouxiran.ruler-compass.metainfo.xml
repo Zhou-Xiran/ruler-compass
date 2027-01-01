@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.zhouxiran.ruler-compass</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>Ruler &amp; Compass</name>
+  <name xml:lang="zh_CN">尺规作图</name>
+
+  <summary>Interactive ruler-and-compass construction tool</summary>
+  <summary xml:lang="zh_CN">交互式尺规作图程序</summary>
+
+  <description>
+    <p>
+      An interactive geometric construction program using only an unmarked
+      ruler and a compass. Supports dynamic points, automatic intersections,
+      compass radius locking/free dragging, segment highlighting, undo/redo,
+      opening/saving projects and exporting SVG.
+    </p>
+    <p xml:lang="zh_CN">
+      只使用无刻度直尺与圆规的交互式尺规作图程序，支持动态交点、圆规量取与
+      自由半径拖动、线段/弧段高亮、撤销重做、项目保存与 SVG 导出。
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.zhouxiran.ruler-compass.desktop</launchable>
+  <provides>
+    <binary>ruler-compass</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/Zhou-Xiran/ruler-compass</url>
+  <url type="bugtracker">https://github.com/Zhou-Xiran/ruler-compass/issues</url>
+
+  <developer id="io.github.zhouxiran">
+    <name>Zhou Xiran</name>
+  </developer>
+
+  <releases>
+    <release version="1.6.0" date="2027-01-01">
+      <description>
+        <p>Add AppStream metadata for software centers.</p>
+      </description>
+    </release>
+    <release version="1.5.3" date="2026-12-31"/>
+    <release version="1.5.2" date="2026-12-28"/>
+    <release version="1.5.1" date="2026-12-27"/>
+    <release version="1.5.0" date="2026-12-24"/>
+    <release version="1.4.0" date="2026-12-19"/>
+    <release version="1.3.0" date="2026-12-15"/>
+    <release version="1.2.0" date="2026-12-14"/>
+    <release version="1.1.0" date="2026-12-13"/>
+    <release version="1.0.0" date="2026-12-12"/>
+  </releases>
+</component>

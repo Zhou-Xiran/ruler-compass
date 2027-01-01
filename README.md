@@ -64,10 +64,10 @@ sudo apt install ruler-compass
     cd build
     cpack
 
-生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.5.3_amd64.deb`）。
-以ruler-compass_1.5.3_amd64.deb为例的手动安装命令（仅限Debian系）（会自动处理 `python3` 和 `python3-tk` 依赖）：
+生成的安装包位于 `build/` 目录下（例如 `ruler-compass_1.6.0_amd64.deb`）。
+以ruler-compass_1.6.0_amd64.deb为例的手动安装命令（仅限Debian系）（会自动处理 `python3` 和 `python3-tk` 依赖）：
 
-    sudo apt install ./ruler-compass_1.5.3_amd64.deb
+    sudo apt install ./ruler-compass_1.6.0_amd64.deb
 
 ## 工具
 
@@ -153,9 +153,10 @@ sudo apt install ruler-compass
     │   ├── erase.gif
     │   └── square.gif
     ├── data/
-    │   ├── ruler-compass.desktop # 桌面入口
+    │   ├── io.github.zhouxiran.ruler-compass.desktop
+    │   ├── io.github.zhouxiran.ruler-compass.metainfo.xml
     │   └── icons/
-    │       └── ruler-compass.svg # 图标
+    │       └── ruler-compass.svg
     └── .gitignore
 
 ## 许可

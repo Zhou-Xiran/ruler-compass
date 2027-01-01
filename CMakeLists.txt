@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(ruler_compass VERSION 1.5.3 LANGUAGES NONE)
+project(ruler_compass VERSION 1.6.0 LANGUAGES NONE)
 
 # LANGUAGES NONE 时 CMake 不知道目标架构，显式给出 libdir
 set(CMAKE_INSTALL_LIBDIR "lib" CACHE PATH "Object code libraries")
@@ -23,8 +23,13 @@ install(PROGRAMS ruler_compass.py
         DESTINATION ${CMAKE_INSTALL_BINDIR}
         RENAME ruler-compass)
 
-install(FILES data/ruler-compass.desktop
+# 桌面入口（文件名需与 AppStream id 一致）
+install(FILES data/io.github.zhouxiran.ruler-compass.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
+# AppStream 元数据
+install(FILES data/io.github.zhouxiran.ruler-compass.metainfo.xml
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 
 install(FILES data/icons/ruler-compass.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
