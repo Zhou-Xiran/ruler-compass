@@ -69,16 +69,17 @@
     <screenshot type="default">
       <caption>Interactive ruler-and-compass construction</caption>
       <caption xml:lang="zh_CN">交互式尺规作图</caption>
-      <image>https://raw.githubusercontent.com/Zhou-Xiran/ruler-compass/main/docs/screenshots/main.png</image>
-    </screenshot>
-    <screenshot>
-      <caption>Dynamic segment highlighting</caption>
-      <caption xml:lang="zh_CN">动态线段高亮</caption>
-      <image>https://raw.githubusercontent.com/Zhou-Xiran/ruler-compass/main/docs/screenshots/highlight.png</image>
+      <image>https://zhou-xiran.github.io/ruler-compass/screenshots/main.png</image>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="1.6.2" date="2027-01-02">
+      <description>
+        <p>Fix AppStream screenshots hosted on GitHub Pages.</p>
+        <p xml:lang="zh_CN">修复 AppStream 预览图地址，改由 GitHub Pages 托管。</p>
+      </description>
+    </release>
     <release version="1.6.1" date="2027-01-01">
       <description>
         <p>Improve AppStream metadata: screenshots, content rating and bilingual release notes.</p>

@@ -19,6 +19,8 @@ jobs:
           mkdir -p repo
           gh release download ${{ github.event.release.tag_name }} --pattern "*.deb" -D repo
           cp public.key repo/
+          mkdir -p repo/screenshots
+          cp docs/screenshots/*.png repo/screenshots/ 2>/dev/null || true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
